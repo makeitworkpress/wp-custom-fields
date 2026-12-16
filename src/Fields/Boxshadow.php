@@ -23,22 +23,21 @@ class Boxshadow implements Field {
 
             <div class="wpcf-boxshadow">
                 <div class="wpcf-boxshadow-dimensions wpcf-field-left">
-                    <label><?php echo isset($field['labels']['dimensions']) ? $field['labels']['dimensions'] : $configurations['labels']['dimensions']; ?></label>
+                    <label><?php echo esc_html( isset($field['labels']['dimensions']) ? $field['labels']['dimensions'] : $configurations['labels']['dimensions'] ); ?></label>
                         <?php 
                             
-                            $pixels = isset($field['pixels']) && $field['pixels'] ? $field['pixels'] : $configurations['properties']['pixels'];
                             foreach( $configurations['properties']['pixels'] as $key => $label ) {
                                 $id     = esc_attr($field['id'] . '-' . $key);
                                 $name   = esc_attr($field['name']  . '['.$key.']');
                                 $value  = isset($field['values'][$key]) && $field['values'][$key] ? intval($field['values'][$key]) : '';
                         ?>
-                            <input id="<?php echo $id; ?>'" name="<?php echo $name; ?>" type="number" placeholder="<?php echo $label; ?>" value="<?php echo $value; ?>" />
+                            <input id="<?php echo $id; ?>" name="<?php echo $name; ?>" type="number" placeholder="<?php echo esc_attr($label); ?>" value="<?php echo $value; ?>" />
                         <?php 
                             } 
                         ?>
                 </div>
                 <div class="wpcf-boxshadow-color wpcf-field-left">
-                    <label><?php echo isset($field['labels']['color']) ? $field['labels']['color'] : $configurations['labels']['color']; ?></label>
+                    <label><?php echo esc_html( isset($field['labels']['color']) ? $field['labels']['color'] : $configurations['labels']['color'] ); ?></label>
                     <?php 
                         Colorpicker::render( [
                             'id'     => $field['id'] . '-color',   
@@ -48,7 +47,7 @@ class Boxshadow implements Field {
                     ?>
                 </div>
                 <div class="wpcf-boxshadow-type wpcf-field-left">
-                    <label><?php echo isset($field['labels']['type']) ? $field['labels']['type'] : $configurations['labels']['type']; ?></label>
+                    <label><?php echo esc_html( isset($field['labels']['type']) ? $field['labels']['type'] : $configurations['labels']['type'] ); ?></label>
                     <?php
                         Select::render( [
                             'id'            => $field['id']  . '-type',

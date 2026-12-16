@@ -42,12 +42,12 @@ class BackgroundProperties extends WP_Customize_Control {
 
         <div class="wpcf-background-properties-input">
             <?php foreach( $configurations['properties'] as $property => $values ) { ?>
-                <label><?php echo $values['placeholder']; ?></label>
+                <label><?php echo esc_html($values['placeholder']); ?></label>
                 <select <?php $this->link( $property ); ?>>
-                    <option value=""><?php echo $configurations['labels']['placeholder']; ?></option>
+                    <option value=""><?php echo esc_html($configurations['labels']['placeholder']); ?></option>
                     <?php foreach($values['options'] as $option => $label ) { ?>
-                        <option value="<?php echo $option; ?>" <?php selected( $this->value( $property ), $option ); ?>>
-                            <?php echo $label; ?>
+                        <option value="<?php echo esc_attr($option); ?>" <?php selected( $this->value( $property ), $option ); ?>>
+                            <?php echo esc_html($label); ?>
                         </option>
                     <?php } ?>
                 </select>

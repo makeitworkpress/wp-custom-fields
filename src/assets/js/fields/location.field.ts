@@ -44,8 +44,15 @@ declare namespace google {
 }
 
 export const LocationField = (framework: HTMLElement) => {
+
+    const locationElements = framework.querySelectorAll('.wpcf-location');
+
+    // The Google Maps library should be available (it is not loaded without a valid key or if disabled through the wp_custom_fields_location_field_js filter)
+    if (! locationElements.length || typeof google === 'undefined' || ! google.maps || ! (google.maps as any).places) {
+        return;
+    }
     
-    framework.querySelectorAll('.wpcf-location').forEach((locationElement: Element) => {
+    locationElements.forEach((locationElement: Element) => {
         const searchInput = locationElement.querySelector('.wpcf-map-search') as HTMLInputElement,
             mapCanvas = locationElement.querySelector('.wpcf-map-canvas') as HTMLElement,
             latitude = locationElement.querySelector('.latitude') as HTMLInputElement,

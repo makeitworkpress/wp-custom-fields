@@ -9,16 +9,18 @@ import { OptionsLayout } from './layout/options.layout';
 import { TabsLayout } from './layout/tabs.layout';
 
 const InitWPCF = () => {
-    const frameworks = document.querySelectorAll('.wpcf-framework') as NodeListOf<HTMLElement> ?? undefined;
-    (window as any).wpcfCodeMirror = {};
+    const frameworks = document.querySelectorAll('.wpcf-framework') as NodeListOf<HTMLElement>;
+    (window as any).wpcfCodeMirror = (window as any).wpcfCodeMirror || {};
 
-    // Multiple frameworks can exist for each page
-    if(frameworks) {
-        frameworks.forEach(framework => {
+    // Multiple frameworks can exist for each page. An error in one framework never stops the others.
+    frameworks.forEach(framework => {
+        try {
             FieldsModule(framework);  
-        OptionsLayout(framework);   
-        });
-    }
+            OptionsLayout(framework);
+        } catch (error) {
+            console.error('WP Custom Fields: a framework could not be initialized.', error);
+        }
+    });
 
     TabsLayout();
 }

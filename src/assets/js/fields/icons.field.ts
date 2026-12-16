@@ -5,29 +5,30 @@
 export const IconsField = (framework: HTMLElement) => {
 
     const searchFields = framework.querySelectorAll('.wpcf-icons-search') as NodeListOf<HTMLInputElement>;
-    const iconNodes: { [key: string]: NodeListOf<HTMLLIElement> } = {};
     
     searchFields.forEach((searchField: HTMLInputElement) => {
-        searchField.addEventListener('input', (event: Event) => {
-            const fieldId = (searchField.closest('.wpcf-field') as HTMLElement).dataset.id;
 
-            if (!fieldId ) {
-                return;
-            }
+        // The icons belonging to this search field (also within repeatable fields)
+        const container = (searchField.closest('.wpcf-repeatable-field, .wpcf-field') || searchField.parentElement) as HTMLElement;
+        let icons: NodeListOf<HTMLLIElement> | null = null;
+
+        searchField.addEventListener('input', () => {
     
-            if (!iconNodes[fieldId]) {
-                iconNodes[fieldId] = document.querySelectorAll(`[data-id="${fieldId}"] .wpcf-icon-list li`);
+            if (!icons) {
+                icons = container.querySelectorAll('.wpcf-icon-list li');
             }
+
+            const search = searchField.value.trim().toLowerCase();
     
-            iconNodes[fieldId].forEach((icon: HTMLLIElement) => {
+            icons.forEach((icon: HTMLLIElement) => {
                 // Reset visibility
-                if (!searchField.value) {
+                if (!search) {
                     icon.classList.remove('hidden');
                     return;
                 }
     
                 // Hide non matching icons
-                if (icon.dataset.icon && icon.dataset.icon.includes(searchField.value)) {
+                if (icon.dataset.icon && icon.dataset.icon.toLowerCase().includes(search)) {
                     icon.classList.remove('hidden');
                 } else {
                     icon.classList.add('hidden');

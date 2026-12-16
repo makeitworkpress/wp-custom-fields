@@ -26,10 +26,10 @@ class Input implements Field {
         $name           = esc_attr($field['name']);     
         $placeholder    = isset($field['placeholder']) && $field['placeholder'] ? ' placeholder="' . esc_attr($field['placeholder']) . '"' : '';
         $type           = isset($field['subtype']) && $field['subtype'] ? esc_attr($field['subtype']) : 'text';
-        $value          = esc_attr($field['values']);   
+        $value          = isset($field['values']) && is_scalar($field['values']) ? esc_attr($field['values']) : '';   
 
         foreach( array('min', 'max', 'readonly', 'step') as $attribute ) {
-            if( isset($field[$attribute]) && $field[$attribute] !== '' ) {
+            if( isset($field[$attribute]) && is_scalar($field[$attribute]) && $field[$attribute] !== '' ) {
                 $attributes .= ' ' . $attribute . '="' . esc_attr($field[$attribute]) . '"';  
             }
         }

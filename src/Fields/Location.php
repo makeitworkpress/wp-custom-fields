@@ -22,11 +22,11 @@ class Location implements Field {
 
         $config = self::configurations();
         $id     = esc_attr($field['id']);
-        $labels = isset($field['labels']) ? $field['labels'] : $config['labels'];  
+        $labels = isset($field['labels']) && is_array($field['labels']) ? wp_parse_args($field['labels'], $config['labels']) : $config['labels'];  
         $lat    = isset($field['values']['lat']) ? floatval($field['values']['lat']) : '';
         $lng    = isset($field['values']['lng']) ? floatval($field['values']['lng']) : '';
         $name   = esc_attr($field['name']);              
-        $search = isset($field['search']) ? $field['search'] : $config['placeholders']['search'];
+        $search = esc_attr( isset($field['search']) ? $field['search'] : $config['placeholders']['search'] );
         
         // Retrieve scripts
         if( apply_filters('wp_custom_fields_location_field_js', true) && ! wp_script_is('google-maps-js', 'enqueued') ) {
@@ -44,8 +44,8 @@ class Location implements Field {
                     <?php foreach( $config['properties'] as $key ) { ?>
                         <?php $column = in_array($key, ['country', 'state']) ? 'half' : 'fourth'; ?>
                         <div class="wpcf-location-detail wpcf-<?php echo $column; ?>">
-                            <label for="<?php echo $id . '-' . $key; ?>"><?php echo $labels[$key]; ?></label>
-                            <input type="text" class="regular-text <?php echo $key; ?>" id="<?php echo $id . '-' . $key; ?>" name="<?php echo $name .'[' . $key .']'; ?>" value="<?php if( isset($field['values'][$key]) ) { echo esc_attr($field['values'][$key]); } ?>" />
+                            <label for="<?php echo $id . '-' . esc_attr($key); ?>"><?php echo isset($labels[$key]) ? esc_html($labels[$key]) : ''; ?></label>
+                            <input type="text" class="regular-text <?php echo esc_attr($key); ?>" id="<?php echo $id . '-' . esc_attr($key); ?>" name="<?php echo $name .'[' . esc_attr($key) .']'; ?>" value="<?php if( isset($field['values'][$key]) ) { echo esc_attr($field['values'][$key]); } ?>" />
                         </div>
                     <?php } ?>
                 </div>

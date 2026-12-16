@@ -20,7 +20,7 @@ class Checkbox implements Field {
     public static function render( array $field = [] ): void {
         
         $options    = isset($field['options']) && is_array($field['options']) ? $field['options'] : [];
-        $single     = isset($field['single']) && count($options) == 1 ? true : false;
+        $single     = ! empty($field['single']) && count($options) == 1 ? true : false;
 
         // Accepts an optional .buttonset style, for a set of styled buttons or .switcher/.switcher .switcher-disable style for a switch display
         $style      = isset($field['style']) ? esc_attr($field['style']) : ''; ?> 
@@ -44,13 +44,13 @@ class Checkbox implements Field {
 
                         $label  = isset($option['label']) ? esc_html($option['label']) : '';
                         $icon   = isset($option['icon']) ? '<i class="material-icons">' . esc_html($option['icon'])  . '</i>' : ''; 
-                        $image  = isset($option['image']) ? $option['image'] : ''; ?> 
+                        $image  = isset($option['image']['src']) ? $option['image'] : ''; ?> 
                         <li class="wpcf-field-checkbox-input">
                             <input type="checkbox" id="<?php echo $id; ?>" name="<?php echo $name; ?>" <?php checked($value, true); ?> data-key="<?php echo esc_attr($key); ?>" />
                             <?php if( ! empty($label) || ! empty($image) ) { ?>
                                 <label for="<?php echo $id; ?>">
                                     <?php if( $image ) { ?>
-                                        <img src="<?php echo esc_url($image['src']); ?>" height="<?php echo intval($image['height']); ?>" width="<?php echo intval($image['width']); ?>" />
+                                        <img src="<?php echo esc_url($image['src']); ?>" height="<?php echo isset($image['height']) ? intval($image['height']) : ''; ?>" width="<?php echo isset($image['width']) ? intval($image['width']) : ''; ?>" />
                                     <?php } ?>                                    
                                     <span><?php echo $icon . $label; ?></span>
                                 </label>  

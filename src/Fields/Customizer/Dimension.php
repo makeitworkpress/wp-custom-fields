@@ -42,8 +42,8 @@ class Dimension extends WP_Customize_Control {
             <input <?php $this->link( 'amount' ); ?> value="<?php echo esc_attr( $this->value('amount') ); ?>" type="number" step="0.01" />
             <select <?php $this->link( 'unit' ); ?>>
                 <?php foreach($dimensions['properties']['units'] as $measure) { ?>
-                    <option value="<?php echo $measure; ?>" <?php selected( $this->value( 'unit' ), $measure ); ?>>
-                        <?php echo $measure; ?>
+                    <option value="<?php echo esc_attr($measure); ?>" <?php selected( $this->value( 'unit' ), $measure ); ?>>
+                        <?php echo esc_html($measure); ?>
                     </option>
                 <?php } ?>
             </select>

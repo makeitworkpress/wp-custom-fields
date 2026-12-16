@@ -25,7 +25,7 @@ trait Validate {
     public static function add_error_message( array $frame_options = [], string $type = 'update' ): void {
         
         // An setting ID is required (the id of the option page)
-        if( ! $frame_options['id'] ) {
+        if( empty($frame_options['id']) ) {
             return;
         }
 
@@ -95,8 +95,15 @@ trait Validate {
             return [];
         }         
         
+        // Without sections, there is nothing to format
+        if( ! isset($frame_options['id']) || ! isset($frame_options['sections']) || ! is_array($frame_options['sections']) ) {
+            return [];
+        }
+
+        $output = [];
+
         // Checks in which tab we are
-        $currentTab = strip_tags( $input['wp_custom_fields_section_' . $frame_options['id']] );
+        $currentTab = isset($input['wp_custom_fields_section_' . $frame_options['id']]) && is_string($input['wp_custom_fields_section_' . $frame_options['id']]) ? sanitize_text_field( $input['wp_custom_fields_section_' . $frame_options['id']] ) : '';
         
         // Sets the transient for the current section
         set_transient('wp_custom_fields_current_section_' . $frame_options['id'], $currentTab, 10); 
@@ -109,17 +116,17 @@ trait Validate {
             foreach( $frame_options['sections'] as $section ) { 
                 
                 // Fields are just saved if the are not restored
-                if( $section['id'] !== $currentTab ) {
+                if( ! isset($section['id']) || $section['id'] !== $currentTab ) {
                     
-                    foreach($section['fields'] as $field) {
-                        $output[$field['id']] = self::sanitize_fields( $input[$field['id']], $field );
+                    foreach( self::get_section_fields($section) as $field ) {
+                        $output[$field['id']] = self::sanitize_fields( isset($input[$field['id']]) ? $input[$field['id']] : '', $field );
                     } 
                     
                     continue;
                     
                 }
                   
-                foreach($section['fields'] as $field) {               
+                foreach( self::get_section_fields($section) as $field ) {               
                     
                     $default = isset($field['default']) ? $field['default'] : '';
                     $output[$field['id']] = $default;
@@ -144,7 +151,7 @@ trait Validate {
             
             foreach($frame_options['sections'] as $section) {
                 
-                foreach($section['fields'] as $field) {                
+                foreach( self::get_section_fields($section) as $field ) {                
                     
                     $default                = isset($field['default']) ? $field['default'] : '';
                     $output[$field['id']]   = $default;
@@ -163,16 +170,20 @@ trait Validate {
         
         /**
          * Import data
+         * The import string is decoded without ever instantiating objects, and all imported values are sanitized as regular input.
+         * If the import string is invalid, the settings are saved normally.
          */
-        if( isset($output['import_submit']) ) {
-            
-            $output = unserialize( base64_decode($input['import_value']) );
-            
-            if( $type === 'options' ) {
-                self::add_error_message( $frame_options, 'import' );
+        $is_import = false;
+
+        if( isset($input['import_submit']) && isset($input['import_value']) && is_string($input['import_value']) ) {
+
+            $decoded    = base64_decode( trim(wp_unslash($input['import_value'])), true );
+            $imported   = $decoded && is_serialized($decoded) ? @unserialize( $decoded, ['allowed_classes' => false] ) : false;
+
+            if( is_array($imported) ) {
+                $input      = $imported;
+                $is_import  = true;
             }
-            
-            return $output;
 
         }
         
@@ -181,7 +192,7 @@ trait Validate {
          */
         foreach( $frame_options['sections'] as $section ) {
 
-            foreach( $section['fields'] as $key => $field ) { 
+            foreach( self::get_section_fields($section) as $key => $field ) { 
 
                 if( ! isset($input[$field['id']]) ) {
                     $input[$field['id']] = '';
@@ -195,7 +206,7 @@ trait Validate {
         
         // Add default settings errors for option page (the update notification)
         if( $type === 'options' ) {
-            self::add_error_message( $frame_options, 'update' );
+            self::add_error_message( $frame_options, $is_import ? 'import' : 'update' );
         }
         
         return $output;
@@ -212,8 +223,7 @@ trait Validate {
      */
     private static function sanitize_fields( $input, array $field ) {
 
-        
-        if( $field['type'] == 'repeatable' ) {
+        if( isset($field['type']) && $field['type'] == 'repeatable' ) {
             
             $return = [];
             
@@ -223,10 +233,17 @@ trait Validate {
              * 
              * Thus, for repeatable fields an array will be saved, where the keys always will match the field order.
              */
+            if( ! is_array($input) || ! isset($field['fields']) || ! is_array($field['fields']) ) {
+                return $return;
+            }
+
             $key = 0;
             foreach( $input as $group_values ) {
                 foreach( $field['fields'] as $subfield ) {
-                    $group_field_input = isset($group_values[$subfield['id']]) ? $group_values[$subfield['id']] : null;
+                    if( ! isset($subfield['id']) ) {
+                        continue;
+                    }
+                    $group_field_input = is_array($group_values) && isset($group_values[$subfield['id']]) ? $group_values[$subfield['id']] : null;
                     $return[$key][$subfield['id']] = self::sanitize_field( $group_field_input, $subfield );
                 }
                 $key++;
@@ -251,9 +268,10 @@ trait Validate {
             return;
         }        
             
-        $field_type     = $field['type'];
+        $field_type     = isset($field['type']) ? $field['type'] : '';
         $field_subtype  = isset($field['subtype']) ? $field['subtype'] : '';
         $field_value    = $input;
+        $return_value   = null;
         
         // Switch for various field types
         switch($field_type) {
@@ -306,11 +324,13 @@ trait Validate {
             // Checkboxes
             case 'checkbox':
                 
-                if( isset($field['single']) && $field['single'] == true && is_array($field['options']) && count($field['options']) == 1 ) {
+                $options = isset($field['options']) && is_array($field['options']) ? $field['options'] : [];
+
+                if( isset($field['single']) && $field['single'] == true && count($options) == 1 ) {
                     $return_value = isset($field_value) && $field_value == 'on' ? true : false;       
-                } elseif( is_array($field['options']) ) {
-                    foreach( $field['options'] as $key => $option ) {
-                        $return_value[$key] = isset($field_value[$key]) && $field_value[$key] == 'on' ? true : false;
+                } elseif( $options ) {
+                    foreach( $options as $key => $option ) {
+                        $return_value[$key] = is_array($field_value) && isset($field_value[$key]) && $field_value[$key] == 'on' ? true : false;
                     }
                 }
                 break;
@@ -318,26 +338,23 @@ trait Validate {
             // Code field    
             case 'code':
                 global $allowedposttags;
-                $allowed = apply_filters(
-                    'wpcf_code_field_allowed_tags', 
-                    array_merge($allowedposttags, [
-                        'script'    => [],
-                        'style'     => [],
-                    ]
-                ));
 
-                $return_value = wp_kses(wp_unslash($input), $allowed);
+                // Script and style tags may only be saved by users that are allowed to post unfiltered html
+                $allowed = current_user_can('unfiltered_html') ? array_merge($allowedposttags, ['script' => [], 'style' => []]) : $allowedposttags;
+                $allowed = apply_filters( 'wpcf_code_field_allowed_tags', $allowed );
+
+                $return_value = is_string($input) ? wp_kses(wp_unslash($input), $allowed) : '';
 
                 // Remove potential harmful JavaScript in attributes
                 $return_value = preg_replace_callback('/<(.*?)>/i', function ($matches) {
-                    return str_replace(array('javascript:', 'onload=', 'onerror='), '', $matches[0]);
+                    return str_ireplace(array('javascript:', 'onload=', 'onerror='), '', $matches[0]);
                 }, $return_value);
                 
                 break;
                 
             // Colorpicker     
             case 'colorpicker':
-                $return_value = sanitize_text_field( $field_value ); 
+                $return_value = is_scalar($field_value) ? sanitize_text_field( $field_value ) : ''; 
                 break;
                 
             // Border Values
@@ -364,21 +381,24 @@ trait Validate {
             case 'textarea':
                     
                 global $allowedposttags;
-                $return_value = wp_kses( $field_value, $allowedposttags );
+                $return_value = is_scalar($field_value) ? wp_kses( (string) $field_value, $allowedposttags ) : '';
                 
                 break; 
                  
             // Editor field    
             case 'icons':
                 
-                // Multiple iceons
+                // Multiple icons
                 if( is_array($field_value) ) {
+                    $return_value = [];
                     foreach($field_value as $value) {
-                        $return_value[] = sanitize_key( $value );
+                        if( is_scalar($value) ) {
+                            $return_value[] = sanitize_key( $value );
+                        }
                     }
+                } else {
+                    $return_value = is_scalar($field_value) ? sanitize_key( $field_value ) : '';
                 }
-                
-                $return_value = sanitize_key( $field_value );
                 break;
                 
             // Editor field    
@@ -395,12 +415,12 @@ trait Validate {
               
             // Media field
             case 'media':
-                $return_value = sanitize_text_field( $field_value );
+                $return_value = is_scalar($field_value) ? sanitize_text_field( $field_value ) : '';
                 break;
                 
             // Media field
             case 'radio':
-                $return_value = sanitize_key( $field_value );
+                $return_value = is_scalar($field_value) ? sanitize_key( $field_value ) : '';
                 break;                
                 
             // Select field    
@@ -410,18 +430,33 @@ trait Validate {
                 if( is_array($field_value) ) {
                     $return_value       = [];
                     foreach($field_value as $value) {
-                        $return_value[] = sanitize_text_field($value);
+                        if( is_scalar($value) ) {
+                            $return_value[] = sanitize_text_field($value);
+                        }
                     }
                 } else {                  
-                    $return_value = sanitize_text_field( $field_value );
+                    $return_value = is_scalar($field_value) ? sanitize_text_field( $field_value ) : '';
                 }
                 break; 
                 
             // Slider
             case 'slider':
-                $return_value = floatval( $field_value );  
+                $return_value = is_scalar($field_value) ? floatval( $field_value ) : 0;  
                 break;
                 
+            // Input fields with an url or e-mail subtype. Other subtypes (such as number) keep their textual sanitization.
+            case 'input':
+                if( ! is_scalar($field_value) ) {
+                    $return_value = '';
+                } elseif( $field_subtype == 'url' ) {
+                    $return_value = esc_url_raw( $field_value ); 
+                } elseif( $field_subtype == 'email' ) {
+                    $return_value = sanitize_email( $field_value ); 
+                } else {
+                    $return_value = sanitize_text_field( $field_value );
+                }
+                break;
+
             // Default textual input
             case 'text':
                 switch($field_subtype) {
@@ -443,9 +478,10 @@ trait Validate {
             case 'typography':
 
                 $return_value                       = [];
+                $field_value                        = is_array($field_value) ? $field_value : [];
 
                 // Font-family
-                $return_value['font']               = sanitize_text_field( $field_value['font'] );
+                $return_value['font']               = isset($field_value['font']) && is_scalar($field_value['font']) ? sanitize_text_field( $field_value['font'] ) : '';
                 
                 // Sizes
                 $sizes                              = ['size', 'line_spacing'];
@@ -455,7 +491,7 @@ trait Validate {
                 }
 
                 // Font-weight
-                $return_value['font_weight']        = is_numeric( $field_value['font_weight'] ) ? intval( $field_value['font_weight'] ) : '';
+                $return_value['font_weight']        = isset($field_value['font_weight']) && is_numeric( $field_value['font_weight'] ) ? intval( $field_value['font_weight'] ) : '';
                 $return_value['color']              = isset($field_value['color']) ? sanitize_text_field( $field_value['color'] ) : '';
                 $return_value['load']['normal']     = isset($field_value['load']['normal']) && $field_value['load']['normal'] == 'on' ? true : false;
                 $return_value['load']['italic']     = isset($field_value['load']['italic']) && $field_value['load']['italic'] == 'on' ? true : false;
@@ -470,11 +506,94 @@ trait Validate {
                 
             // Default sanitization            
             default:
-                $return_value = sanitize_text_field($field_value);
+                $return_value = is_scalar($field_value) ? sanitize_text_field($field_value) : '';
         }
         
         return apply_filters( 'wp_custom_fields_sanitized_value', $return_value, $field_value, $field );
         
+    }
+
+    /**
+     * Returns the valid fields (fields with an id) for a given section
+     *
+     * @param   array $section  The section configurations
+     * @return  array $fields   The fields within the section
+     */
+    private static function get_section_fields( $section ): array {
+
+        if( ! is_array($section) || ! isset($section['fields']) || ! is_array($section['fields']) ) {
+            return [];
+        }
+
+        return array_filter( $section['fields'], function( $field ) {
+            return is_array($field) && isset($field['id']);
+        } );
+
+    }
+
+    /**
+     * Retrieves the default values of the fields within a frame (an option page, metabox or customizer panel).
+     * Only fields with a configured default are included. Relational fields are excluded, because relations are only set when saving.
+     * If similar field ids exist in the same frame, the first one is used.
+     *
+     * @param   array $frame    The frame configurations, containing the sections with fields
+     * @return  array $defaults The default values, keyed by field id
+     */
+    public static function get_default_values( array $frame ): array {
+
+        $defaults = [];
+
+        if( ! isset($frame['sections']) || ! is_array($frame['sections']) ) {
+            return $defaults;
+        }
+
+        foreach( $frame['sections'] as $section ) {
+            foreach( self::get_section_fields($section) as $field ) {
+
+                if( ! isset($field['default']) || ! empty($field['relational']) || array_key_exists($field['id'], $defaults) ) {
+                    continue;
+                }
+
+                $defaults[$field['id']] = $field['default'];
+
+            }
+        }
+
+        return $defaults;
+
+    }
+
+    /**
+     * Checks if the default values should be saved for a frame.
+     * Can be disabled per frame with the 'save_defaults' => false configuration, or globally with the wp_custom_fields_save_defaults filter.
+     *
+     * @param   array  $frame The frame configurations
+     * @param   string $type  The type of frame: options, post, term, user or customizer
+     * @return  bool
+     */
+    public static function should_save_defaults( array $frame, string $type ): bool {
+        $save = isset($frame['save_defaults']) ? (bool) $frame['save_defaults'] : true;
+        return (bool) apply_filters( 'wp_custom_fields_save_defaults', $save, $frame, $type );
+    }
+
+    /**
+     * Adds missing default values to existing values. Existing values, including empty values, are never overwritten.
+     * This way, the defaults of fields that are added later on are saved as well.
+     *
+     * @param   mixed $values   The currently saved values
+     * @param   array $defaults The default values
+     * @return  array|false     The values including the missing defaults, or false if nothing is missing or the values can not be merged
+     */
+    public static function merge_default_values( $values, array $defaults ) {
+
+        if( ! is_array($values) ) {
+            return false;
+        }
+
+        $missing = array_diff_key( $defaults, $values );
+
+        return $missing ? $values + $missing : false;
+
     }
 
     /**

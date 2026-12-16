@@ -33,6 +33,11 @@ class Background implements Field {
                     'multiple'  => false,
                     'name'      => $field['name'] . '[upload]',
                     'title'     => isset($field['labels']['title']) ? $field['labels']['title'] : $configurations['labels']['title'],
+                    'labels'    => [
+                        'add'       => isset($field['labels']['add']) ? $field['labels']['add'] : $configurations['labels']['add'],
+                        'button'    => isset($field['labels']['button']) ? $field['labels']['button'] : $configurations['labels']['button'],
+                        'title'     => isset($field['labels']['title']) ? $field['labels']['title'] : $configurations['labels']['title']
+                    ],
                     'values'    => isset($field['values']['upload']) ? $field['values']['upload'] : ''
                 ] ); 
             ?>       

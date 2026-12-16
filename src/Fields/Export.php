@@ -39,6 +39,11 @@ class Export implements Field {
                 }
 
                 global $post;
+
+                if( ! isset($post->ID) || ! current_user_can('edit_post', $post->ID) ) {
+                    return;
+                }
+
                 $options = get_post_meta( $post->ID, $key, true );
                 break;
             case 'user':
@@ -48,8 +53,13 @@ class Export implements Field {
                 }
 
                 global $pagenow;
-                $user = $pagenow == 'profile.php' ? get_current_user_id() : $_GET['user_id']; 
-                $options = get_term_meta( intval($user), $key, true );
+                $user = $pagenow == 'profile.php' ? get_current_user_id() : ( isset($_GET['user_id']) ? intval($_GET['user_id']) : 0 ); 
+
+                if( ! $user || ! current_user_can('edit_user', $user) ) {
+                    return;
+                }
+
+                $options = get_user_meta( intval($user), $key, true );
                 
                 break;
             case 'term':
@@ -58,7 +68,13 @@ class Export implements Field {
                     return;
                 }            
 
-                $options = get_term_meta( intval($_GET['tag_ID']), $key, true );
+                $term_id = isset($_GET['tag_ID']) ? intval($_GET['tag_ID']) : 0;
+
+                if( ! $term_id || ! current_user_can('edit_term', $term_id) ) {
+                    return;
+                }
+
+                $options = get_term_meta( $term_id, $key, true );
                 
                 break;
             case 'options':
@@ -78,8 +94,8 @@ class Export implements Field {
 
             <div class="wpcf-export">  
                 <label for="<?php echo $id; ?>-import"><?php echo $label; ?></label>       
-                <textarea id="<?php echo $id; ?>-import" name="import_value"><?php echo base64_encode( serialize($options) ); ?></textarea>
-                <input id="<?php echo $id; ?>-import" name="import_submit" class="button wpcf-import-settings" type="submit" value="<?php echo $button; ?>" /> 
+                <textarea id="<?php echo $id; ?>-import" name="import_value"><?php echo esc_textarea( base64_encode( serialize($options) ) ); ?></textarea>
+                <input id="<?php echo $id; ?>-import-submit" name="import_submit" class="button wpcf-import-settings" type="submit" value="<?php echo $button; ?>" /> 
             </div>
         
         <?php

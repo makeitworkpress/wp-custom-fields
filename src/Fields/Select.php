@@ -46,6 +46,7 @@ class Select implements Field {
 
             // Retrieve our options from the cache. Will use persistent object caching (redis/memcached) if available.
             $options = wp_cache_get('wpc_select_field_cache_' . $object . $source);
+            $options = is_array($options) ? $options : [];
 
             if( ! $options ) {
                 $options = [];
@@ -77,13 +78,14 @@ class Select implements Field {
                     
                 }                
 
-                wp_cache_add('wpc_select_field_cache_' . $object . $source, $options);
+                // The cache expires, so newly added posts, users or terms become available as options
+                wp_cache_add('wpc_select_field_cache_' . $object . $source, $options, '', 5 * MINUTE_IN_SECONDS);
                 
             }
 
         } ?>
         
-            <select class="wpcf-select wpcf-select-<?php echo $mode; ?>" id="<?php echo $id; ?>" name="<?php echo $name . $namekey; ?>" <?php echo $multiple; if( $placeholder ) { ?> data-placeholder="<?php echo $placeholder; ?>"<?php } ?>>
+            <select class="wpcf-select wpcf-select-<?php echo esc_attr($mode); ?>" id="<?php echo $id; ?>" name="<?php echo $name . $namekey; ?>" <?php echo $multiple; if( $placeholder ) { ?> data-placeholder="<?php echo $placeholder; ?>"<?php } ?>>
 
                 <?php if( $placeholder ) { ?>
                     <option class="wpcf-placeholder" value=""><?php echo $placeholder; ?></option>
@@ -91,19 +93,14 @@ class Select implements Field {
 
                 <?php foreach ($options as $key => $option ) { ?>
                     
-                    <?php 
-                        if( $multiple && is_array($field['values']) ) { 
-                            $selected = in_array($key, $field['values']) ? 'selected="selected"' : '';
-                        } else {
-                            $selected = selected( $key, $field['values'], false );
-                        }
-                    ?>
+                    <?php $selected = self::selected( $key, $field, $multiple ); ?>
 
                     <?php if( is_array($option) ) { ?>
                         <optgroup label="<?php echo esc_attr( str_replace('_', '', $key) ); ?>">
                         <?php foreach( $option as $value => $name ) { ?>
-                            <option value="<?php echo esc_attr($value); ?>" <?php echo $selected; ?>><?php echo esc_html($name); ?></option>
+                            <option value="<?php echo esc_attr($value); ?>" <?php echo self::selected( $value, $field, $multiple ); ?>><?php echo esc_html($name); ?></option>
                         <?php } ?>   
+                        </optgroup>
                     <?php } else { ?>
                         <option value="<?php echo esc_attr($key); ?>" <?php echo $selected; ?>><?php echo esc_html($option); ?></option>
                     <?php } ?>
@@ -115,6 +112,26 @@ class Select implements Field {
 
     }
     
+    /**
+     * Returns the selected attribute for an option
+     *
+     * @param   mixed   $key        The value of the option
+     * @param   array   $field      The field, including the values
+     * @param   string  $multiple   If the field allows multiple values
+     * @return  string  The selected attribute, or an empty string
+     */
+    private static function selected( $key, array $field, $multiple ): string {
+
+        $values = isset($field['values']) ? $field['values'] : '';
+
+        if( $multiple && is_array($values) ) { 
+            return in_array($key, $values) ? 'selected="selected"' : '';
+        }
+
+        return is_array($values) ? '' : selected( $key, $values, false );
+
+    }
+
     /**
      * Returns the global configurations for this field
      *

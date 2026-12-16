@@ -25,7 +25,7 @@ class Framework extends Base {
     public static $fonts;
     
     // These properties hold all configurations for the custom fields for each frame. A frame is an options screen, anywhere.
-    protected $frames; 
+    protected $frames = []; 
 
     // Contains the frame types
     private $types;    
@@ -158,18 +158,27 @@ class Framework extends Base {
             }
             
             // Create a new instance for each group
-            foreach( $options_groups as $group ) {
-                $class    = 'MakeitWorkPress\WP_Custom_Fields\\' . ucfirst( $frame );
+            $class = 'MakeitWorkPress\WP_Custom_Fields\\' . ucfirst( $frame );
 
-                if( class_exists($class ) && $group ) {
+            if( ! class_exists($class) ) {
+                continue;
+            }
+
+            foreach( $options_groups as $group ) {
+
+                // Reset the instance for each group, so an invalid group never reports the errors of a previous one
+                $instance = null;
+
+                if( $group ) {
                     $instance = new $class( $group );
                 }
 
                 // If our configurations are not valid, we report back with an error
                 if( isset($instance->validated) && is_wp_error($instance->validated ) ) {
-                    add_action( 'admin_notices', function() use($instance) {
+                    $message = $instance->validated->get_error_message();
+                    add_action( 'admin_notices', function() use($message) {
                         echo '<div class="error notice">';
-                        echo '  <p>' . sprintf( __('Error in WP Custom Fields: %s', 'wpcf'), $instance->validated->get_error_message() ) . '</p>';
+                        echo '  <p>' . esc_html( sprintf( __('Error in WP Custom Fields: %s', 'wpcf'), $message ) ) . '</p>';
                         echo '</div>';
                     });
                 }
@@ -212,8 +221,8 @@ class Framework extends Base {
      */
     public function get( string $type ): array {
         if( $type == 'all' ) {
-            return $this->frames;
-        } elseif( isset($this->frames[$type]) ) {
+            return is_array($this->frames) ? $this->frames : [];
+        } elseif( isset($this->frames[$type]) && is_array($this->frames[$type]) ) {
             return $this->frames[$type];
         } else {
             return [];
@@ -312,8 +321,11 @@ class Framework extends Base {
 
         // Let's find the field we're looking for
         foreach( $sections as $section ) {
+            if( ! isset($section['fields']) || ! is_array($section['fields']) ) {
+                continue;
+            }
             foreach( $section['fields'] as $field ) {
-                if( $field['id'] == $dependency['source'] ) {
+                if( isset($field['id']) && $field['id'] == $dependency['source'] ) {
                     $source_field = $field;
                     break;
                 }
@@ -325,7 +337,7 @@ class Framework extends Base {
             return $class;
         }
 
-        $value = maybe_unserialize($values[$source_field['id']]);
+        $value = self::maybe_unserialize($values[$source_field['id']]);
 
         // Retrieve our equation
         if( $dependency['equation'] == '=' ) {
@@ -339,6 +351,30 @@ class Framework extends Base {
         }
 
         return $class;
+
+    }
+
+    /**
+     * Safely unserializes a stored value. Contrary to WordPress' maybe_unserialize, objects are never instantiated,
+     * which prevents PHP object injection through (user supplied) serialized strings. Arrays and scalars are returned as is.
+     *
+     * @param   mixed $value The value that may be serialized
+     * @return  mixed The unserialized value, or the original value if it is not serialized
+     */
+    public static function maybe_unserialize( $value ) {
+
+        if( ! is_string($value) || ! is_serialized($value) ) {
+            return $value;
+        }
+
+        $unserialized = @unserialize( trim($value), ['allowed_classes' => false] );
+
+        // Unserializing failed, so we return the original value - just like maybe_unserialize does
+        if( $unserialized === false && $value !== 'b:0;' ) {
+            return $value;
+        }
+
+        return $unserialized;
 
     }
        

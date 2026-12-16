@@ -26,7 +26,7 @@ class Datepicker implements Field {
         }
 
         // Also enqueue our locale script is registered and set-up
-        if( isset($field['locale']) && wp_script_is('flatpicker-i18n-' . $field['locale'], 'registered') && ! wp_script_is('flatpicker-i18n-' . $field['locale']) ) {
+        if( isset($field['locale']) && is_string($field['locale']) && wp_script_is('flatpicker-i18n-' . $field['locale'], 'registered') && ! wp_script_is('flatpicker-i18n-' . $field['locale']) ) {
             wp_enqueue_script('flatpicker-i18n-' . $field['locale']);
         }
         
@@ -38,7 +38,7 @@ class Datepicker implements Field {
         $name           = esc_attr($field['name']);       
         $placeholder    = isset($field['placeholder']) && $field['placeholder'] ? ' placeholder="' . esc_attr($field['placeholder']) . '"' : '';
         $toggle         = isset($field['labels']['toggle']) ? esc_attr($field['labels']['toggle']) : $configurations['labels']['toggle'];
-        $value          = esc_attr($field['values']);
+        $value          = isset($field['values']) && is_scalar($field['values']) ? esc_attr($field['values']) : '';
 
         /**
          * Accepts different optional configurations according to the flatpickr config, but not camelcase here
@@ -54,7 +54,7 @@ class Datepicker implements Field {
          * week-numbers (boolean) Allow for weeknumbers to be displayed
          */
         foreach( array('enable-time', 'alt-format', 'date-format', 'locale', 'max-date', 'min-date', 'mode', 'no-calendar', 'week-numbers') as $attribute ) {
-            if( isset($field[$attribute]) && $field[$attribute] !== '' ) {
+            if( isset($field[$attribute]) && is_scalar($field[$attribute]) && $field[$attribute] !== '' ) {
                 $attributes .= ' data-' . $attribute . '="' . esc_attr($field[$attribute]) . '"';  
             }
         } ?>

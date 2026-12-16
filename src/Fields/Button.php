@@ -30,10 +30,13 @@ class Button implements Field {
 
         $action     = $field['action'];
         foreach( ['action', 'data', 'label', 'message', 'style'] as $att ) {
-            $function   = $att == 'data' ? 'json_encode' : 'esc_attr';
-            ${$att}     = isset( $field[$att] ) ? call_user_func($function, $field[$att]) : '';
+            if( ! isset($field[$att]) ) {
+                ${$att} = '';
+                continue;
+            }
+            ${$att}     = $att == 'data' ? esc_attr( wp_json_encode($field[$att]) ) : esc_attr( $field[$att] );
         } ?>
-            <button data-action="<?php echo $action; ?>" data-data='<?php echo $data; ?>' data-message="<?php echo $message; ?>" class="wpcf-button button <?php echo $style; ?>">
+            <button data-action="<?php echo $action; ?>" data-data="<?php echo $data; ?>" data-message="<?php echo $message; ?>" class="wpcf-button button <?php echo $style; ?>">
                 <?php echo $label; ?>
             </button>
         <?php

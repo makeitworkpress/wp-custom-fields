@@ -29,9 +29,7 @@ const formatState = (state) => {
         return state.text; 
     }
     
-    const newState = jQuery(
-        '<img src="' + state.element.dataset.display + '" class="img-typography" />'
-    );
+    const newState = jQuery('<img class="img-typography" />').attr('src', state.element?.dataset?.display || '');
     
     return newState; 
     

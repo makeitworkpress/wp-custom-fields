@@ -13,7 +13,7 @@ export const RepeatableField = (framework: HTMLElement) => {
     /**
      * Groups are sortable
      */
-    jQuery('.wpcf-repeatable-groups').sortable({
+    jQuery(framework).find('.wpcf-repeatable-groups').sortable({
         placeholder: 'wpcf-highlight',
         update: function( event, ui ) { 
             // This updating does not matter anymore
@@ -28,7 +28,7 @@ export const RepeatableField = (framework: HTMLElement) => {
     /**
      * Repeatable Groups 
      */
-    document.querySelectorAll('.wpcf-repeatable-add').forEach((button) => {
+    framework.querySelectorAll('.wpcf-repeatable-add').forEach((button) => {
         const repeatableGroup = button.closest('.wpcf-repeatable-container') as HTMLElement;
         button.addEventListener('click', (e) => {
             e.preventDefault();
@@ -44,7 +44,7 @@ export const RepeatableField = (framework: HTMLElement) => {
     
             // Destroy current codemirror instances
             (repeatableGroup.querySelectorAll('.wpcf-code-editor-value') as NodeListOf<HTMLElement>).forEach((node: HTMLElement) => {
-                if ((window as any).wpcfCodeMirror[node.id]) {    
+                if ((window as any).wpcfCodeMirror && (window as any).wpcfCodeMirror[node.id]) {    
                     (window as any).wpcfCodeMirror[node.id].codemirror.toTextArea(node);
                     codeNodes.push(node);
                 }
@@ -76,9 +76,9 @@ export const RepeatableField = (framework: HTMLElement) => {
             FieldsModule(newGroup, true);
     
             // Reinit old datepicker groups
-            datepickers.forEach((element: HTMLElement) => {
+            if (datepickers.length) {
                 DatepickerField(group);
-            });
+            }
     
             // Reinitialize old codemirror groups
             codeNodes.forEach((node: HTMLElement) => {
@@ -89,7 +89,7 @@ export const RepeatableField = (framework: HTMLElement) => {
     });
     
     // Remove the latest group
-    document.querySelectorAll('.wpcf-repeatable-remove-latest').forEach((button) => {
+    framework.querySelectorAll('.wpcf-repeatable-remove-latest').forEach((button) => {
         button.addEventListener('click', (e) => {
             e.preventDefault();
             const groupLength = (button.closest('.wpcf-repeatable-container') as HTMLElement).querySelectorAll('.wpcf-repeatable-group').length;
@@ -104,8 +104,8 @@ export const RepeatableField = (framework: HTMLElement) => {
         });
     });
     
-    // Remove the current group
-    document.addEventListener('click', (e) => {
+    // Remove the current group. Delegated from the framework, so it also works for newly added groups and is only bound once per framework.
+    framework.addEventListener('click', (e) => {
         const target = e.target as HTMLElement;
         if (target.classList.contains('wpcf-repeatable-remove-group') || target.closest('a')?.classList.contains('wpcf-repeatable-remove-group')) {
             e.preventDefault();
@@ -121,20 +121,27 @@ export const RepeatableField = (framework: HTMLElement) => {
         }
     });
     
-    // Open or close a group
-    document.querySelectorAll('.wpcf-repeatable-toggle').forEach((button) => {
-        button.addEventListener('click', (e) => {
-            e.preventDefault();
-            const icon = button.querySelector('i') as HTMLElement;
-            const group = (button.closest('.wpcf-repeatable-group') as HTMLElement).querySelector('.wpcf-repeatable-fields') as HTMLElement;
-    
-            if (icon.textContent === 'arrow_drop_down') {
-                icon.textContent = 'arrow_drop_up';
-            } else if (icon.textContent === 'arrow_drop_up') {
-                icon.textContent = 'arrow_drop_down';
-            }
-            group.style.display = group.style.display === 'none' ? 'block' : 'none';
-        });
+    // Open or close a group. Delegated from the framework, so it also works for newly added groups.
+    framework.addEventListener('click', (e) => {
+        const button = (e.target as HTMLElement).closest('.wpcf-repeatable-toggle') as HTMLElement | null;
+
+        if (! button || ! framework.contains(button)) {
+            return;
+        }
+
+        e.preventDefault();
+        const icon = button.querySelector('i') as HTMLElement;
+        const group = (button.closest('.wpcf-repeatable-group') as HTMLElement).querySelector('.wpcf-repeatable-fields') as HTMLElement;
+
+        if (icon.textContent === 'arrow_drop_down') {
+            icon.textContent = 'arrow_drop_up';
+        } else if (icon.textContent === 'arrow_drop_up') {
+            icon.textContent = 'arrow_drop_down';
+        }
+        // Groups may be closed by default (using the hidden class)
+        const isHidden = group.classList.contains('hidden') || group.style.display === 'none';
+        group.classList.remove('hidden');
+        group.style.display = isHidden ? 'block' : 'none';
     });
     
 };

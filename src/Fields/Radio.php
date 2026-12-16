@@ -22,7 +22,8 @@ class Radio implements Field {
         
         $id         = esc_attr($field['id']);
         $name       = esc_attr($field['name']);        
-        $options    = isset($field['options']) ? $field['options'] : [];
+        $options    = isset($field['options']) && is_array($field['options']) ? $field['options'] : [];
+        $values     = isset($field['values']) && is_scalar($field['values']) ? $field['values'] : '';
         // Accepts an optional .buttonset style, for a set of styled buttons or .switcher style for a switch display
         $style      = isset($field['style']) ? esc_attr($field['style']) : ''; ?>
         
@@ -35,15 +36,15 @@ class Radio implements Field {
                         <?php
                             $label  = isset($option['label']) ? esc_html($option['label']) : ''; 
                             $icon   = isset($option['icon']) ? '<i class="material-icons">' . esc_html($option['icon']) . '</i> ' : ''; 
-                            $image  = isset($option['image']) ? $option['image'] : ''; 
+                            $image  = isset($option['image']['src']) ? $option['image'] : ''; 
                         ?>
                     
-                        <input type="radio" id="<?php echo esc_attr($id . $key); ?>" name="<?php echo $name; ?>" value="<?php echo esc_attr($key); ?>" <?php checked($field['values'], $key); ?> />
+                        <input type="radio" id="<?php echo esc_attr($id . $key); ?>" name="<?php echo $name; ?>" value="<?php echo esc_attr($key); ?>" <?php checked($values, $key); ?> />
                     
                         <?php if( ! empty($label) || ! empty($image) ) { ?>
                             <label for="<?php echo esc_attr($id . $key); ?>">
                                 <?php if( $image ) { ?>
-                                    <img src="<?php echo esc_url($image['src']); ?>" height="<?php echo intval($image['height']); ?>" width="<?php echo intval($image['width']); ?>" />
+                                    <img src="<?php echo esc_url($image['src']); ?>" height="<?php echo isset($image['height']) ? intval($image['height']) : ''; ?>" width="<?php echo isset($image['width']) ? intval($image['width']) : ''; ?>" />
                                 <?php } ?>                              
                                 <span><?php echo $icon . $label; ?></span>
                             </label>

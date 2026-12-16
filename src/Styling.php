@@ -72,7 +72,7 @@ class Styling extends Base {
         $option_ids = [];
 
         // We're updating a theme mod via the updated_option hook. That needs to be ignored.
-        if( ! is_object($key) && strpos($key, 'theme_mods') !== false ) {
+        if( ! is_object($key) && strpos((string) $key, 'theme_mods') !== false ) {
             return;
         }
 
@@ -127,7 +127,7 @@ class Styling extends Base {
                 break;
             case 'save_post':
                 // Check our user capabilities
-                if( ! current_user_can('edit_posts', $key) || ! current_user_can('edit_pages', $key) ) {
+                if( ! current_user_can('edit_posts', $key) || ! current_user_can('edit_pages', $key) || ! current_user_can('edit_post', $key) ) {
                     return;
                 }
 
@@ -153,7 +153,7 @@ class Styling extends Base {
         $id    = is_object($id) ? '' : $id;
 
         // We're updating a theme mod via updated option, ignore that
-        if( strpos($id, 'theme_mods') !== false ) {
+        if( strpos((string) $id, 'theme_mods') !== false ) {
             return;
         }
         
@@ -179,20 +179,20 @@ class Styling extends Base {
         foreach( $this->frame as $group ) {
                 
             // Each group should have any id
-            if( ! isset($group['id']) ) {
+            if( ! isset($group['id']) || ! isset($group['sections']) || ! is_array($group['sections']) ) {
                 continue;
             }
             
             foreach( $group['sections'] as $section ) {
                 
-                if( ! isset($section['id']) )
+                if( ! isset($section['id']) || ! isset($section['fields']) || ! is_array($section['fields']) )
                     continue;  
             
                 // Loop through our fields and see if some have a CSS target defined
                 foreach( $section['fields'] as $key => $field ) {
 
                     // A selector should be defined. A selector supports selector, size (for the background thumbnail size), max-width (for the max-width media query), property
-                    if( ! isset($field['selector']) ) {
+                    if( ! isset($field['selector']) || ! isset($field['id']) || ! isset($field['type']) ) {
                         continue;
                     }
 
@@ -221,7 +221,12 @@ class Styling extends Base {
             // Retrieve the actual values of our fields
             switch( $hook ) {
                 case 'customize_save_after':
-                    $values     = isset($group['option']) ? get_option($group['option']) : get_theme_mod($group['id']);
+                    // Customizer panels with the option type are saved as an option with the panel id
+                    if( isset($group['option']) && $group['option'] === 'option' ) {
+                        $values = get_option($group['id']);
+                    } else {
+                        $values = isset($group['option']) ? get_option($group['option']) : get_theme_mod($group['id']);
+                    }
                     break;
                 case 'updated_option':
                     $values     = get_option($group['id']);
@@ -244,7 +249,7 @@ class Styling extends Base {
                                     continue;    
                                 }
 
-                                $values[$field['id']] = get_metadata( $group['type'], $id, $field['id'], true );
+                                $values[$field['id']] = get_metadata( isset($group['type']) ? $group['type'] : 'post', $id, $field['id'], true );
 
                             }
                                 
@@ -252,7 +257,7 @@ class Styling extends Base {
 
                     // Default metaboxes
                     } else {
-                        $values     = get_metadata( $group['type'], $id, $group['id'], true );
+                        $values     = get_metadata( isset($group['type']) ? $group['type'] : 'post', $id, $group['id'], true );
                     }
 
                     break; 
@@ -317,11 +322,11 @@ class Styling extends Base {
             // Background field
             case 'background':
                 
-                if( $field['values'] ) {
+                if( $field['values'] && is_array($field['values']) ) {
                 
                     foreach( $field['values'] as $key => $content  ) {
                         
-                        if( ! $content || $key == 'upload' ) {
+                        if( ! $content || ! is_scalar($content) || $key == 'upload' ) {
                             continue;
                         }
 
@@ -333,10 +338,12 @@ class Styling extends Base {
                     if( isset($field['values']['upload']) && $field['values']['upload'] ) {
 
                         // Only uses the first one as media
-                        $media  = explode( ',', $field['values']['upload'] );
-                        $src    = wp_get_attachment_image_url( $media[0], isset($field['selector']['size']) ? $field['selector']['size'] : 'full' );
+                        $media  = explode( ',', (string) $field['values']['upload'] );
+                        $src    = wp_get_attachment_image_url( intval($media[0]), isset($field['selector']['size']) ? $field['selector']['size'] : 'full' );
 
-                        $properties['background-image'] = 'url("' . $src . '")';
+                        if( $src ) {
+                            $properties['background-image'] = 'url("' . $src . '")';
+                        }
 
                     }
                     
@@ -349,7 +356,7 @@ class Styling extends Base {
             // Background field
             case 'background-properties': 
 
-                if( $field['values'] ) {
+                if( $field['values'] && is_array($field['values']) ) {
                     foreach( ['repeat', 'attachment', 'size', 'position'] as $property ) {
                         
                         // Fields should have values
@@ -369,13 +376,34 @@ class Styling extends Base {
             // Boxshadow field    
             case 'boxshadow':
                 
-                $properties['boxshadow'] = '';
-                foreach( ['x', 'y', 'blur', 'spread', 'type'] as $bsp ) {
-                    if( ! $field['values'][$bsp] ) {
-                        continue;
-                    }
-                    $properties['boxshadow'] .= $bsp == 'type' ? $field['values'][$bsp] : $field['values'][$bsp] . 'px ';
-                }     
+                $properties['box-shadow'] = '';
+
+                if( ! is_array($field['values']) ) {
+                    break;
+                }
+
+                // Only output a shadow if at least an offset, blur or spread is defined. Zero values are kept so the position of values remains correct.
+                $lengths = [];
+                $has_shadow = false;
+                foreach( ['x', 'y', 'blur', 'spread'] as $bsp ) {
+                    $length     = isset($field['values'][$bsp]) && is_numeric($field['values'][$bsp]) ? intval($field['values'][$bsp]) : 0;
+                    $has_shadow = $has_shadow || $length;
+                    $lengths[]  = $length . 'px';
+                }
+
+                if( ! $has_shadow ) {
+                    break;
+                }
+
+                $properties['box-shadow'] = implode(' ', $lengths);
+
+                if( ! empty($field['values']['color']) && is_scalar($field['values']['color']) ) {
+                    $properties['box-shadow'] .= ' ' . $field['values']['color'];
+                }
+
+                if( ! empty($field['values']['type']) && is_scalar($field['values']['type']) ) {
+                    $properties['box-shadow'] .= ' ' . $field['values']['type'];
+                }
                 
                 break; 
                 
@@ -386,14 +414,19 @@ class Styling extends Base {
                     $properties['border'] = '';
                 } else {
                 
-                    if( isset($field['borders']) ) {
+                    if( ! is_array($field['values']) ) {
+                        $properties['border'] = '';
+                    } elseif( isset($field['borders']) ) {
 
                         foreach( $field['values'] as $key => $values ) {
-                            $properties[$key] = $values['width']['amount'] . $values['width']['unit'] . ' ' . $values['style'] . ' ' . $values['color'];
+                            if( ! in_array($key, ['top', 'right', 'bottom', 'left']) || ! is_array($values) ) {
+                                continue;
+                            }
+                            $properties['border-' . $key] = $this->format_border( $values );
                         }
 
                     } else {
-                        $properties['border'] = $field['values']['width']['amount'] . $field['values']['width']['unit'] . ' ' . $field['values']['style'] . ' ' . $field['values']['color'];
+                        $properties['border'] = $this->format_border( $field['values'] );
                     }
                     
                 }
@@ -416,10 +449,12 @@ class Styling extends Base {
                     $properties['padding'] = '';
                 } else {
                 
-                    if( isset($field['borders']) ) {
+                    if( ! is_array($field['values']) ) {
+                        $properties['padding'] = '';
+                    } elseif( isset($field['borders']) ) {
 
                         foreach( $field['values'] as $key => $values ) {
-                            if( isset($values['amount']) && $values['amount'] && isset($values['unit']) && $values['unit'] ) {
+                            if( is_array($values) && isset($values['amount']) && $values['amount'] && isset($values['unit']) && $values['unit'] ) {
                                 $properties['padding'] .= $values['amount'] . $values['unit'] . ' ';
                             }
                         }
@@ -437,9 +472,13 @@ class Styling extends Base {
             // Media field (customizer)
             case 'media':
                 
+                if( ! $field['values'] || ! is_scalar($field['values']) ) {
+                    break;
+                }
+
                 // Only uses the first one as media
-                $media  = explode( ',', $field['values'] );
-                $src    = wp_get_attachment_image_url( $media[0], isset($field['selector']['size']) ? $field['selector']['size'] : 'full' );
+                $media  = explode( ',', (string) $field['values'] );
+                $src    = wp_get_attachment_image_url( intval($media[0]), isset($field['selector']['size']) ? $field['selector']['size'] : 'full' );
                 
                 if( $src ) {
                     $properties['background-image'] = 'url("' . $src . '")';     
@@ -452,8 +491,8 @@ class Styling extends Base {
             case 'image':
             case 'upload':
 
-                if( $field['values'] ) {
-                    $properties['background-image'] = 'url("' . $field['values'] . '")';
+                if( $field['values'] && is_scalar($field['values']) ) {
+                    $properties['background-image'] = 'url("' . esc_url_raw($field['values']) . '")';
                 }
 
                 break;            
@@ -461,7 +500,7 @@ class Styling extends Base {
             // Typographic field
             case 'typography':
                 
-                if( ! $field['values'] ) {
+                if( ! $field['values'] || ! is_array($field['values']) ) {
                     $properties['font-family'] = '';
                 } else {
 
@@ -470,26 +509,26 @@ class Styling extends Base {
                         $this->fonts = Framework::$fonts;  
                     }                     
                 
-                    foreach( $this->fonts as $fonts ) {
+                    foreach( (array) $this->fonts as $fonts ) {
                         
-                        foreach( $fonts as $family => $font ) {
+                        foreach( (array) $fonts as $family => $font ) {
                             
                             // Family found!
                             if( isset($properties['font-family']) && $properties['font-family'] )
                                 break;
                             
-                            $properties['font-family'] = isset($field['values']['font']) && $family == $field['values']['font'] ? $font['family'] : '';
+                            $properties['font-family'] = isset($field['values']['font']) && $family == $field['values']['font'] && isset($font['family']) ? $font['family'] : '';
                             
                         }
                        
                     }
 
                     // Add additional properties
-                    if( isset($field['values']['size']) && $field['values']['size']['amount'] && isset($field['values']['size']['unit']) ) {
+                    if( ! empty($field['values']['size']['amount']) && isset($field['values']['size']['unit']) ) {
                         $properties['font-size']     = $field['values']['size']['amount'] . $field['values']['size']['unit'];
                     }
 
-                    if( isset($field['values']['line_spacing']) && $field['values']['line_spacing']['amount'] && isset($field['values']['line_spacing']['unit']) ) {
+                    if( ! empty($field['values']['line_spacing']['amount']) && isset($field['values']['line_spacing']['unit']) ) {
                         $properties['line-height']   = $field['values']['line_spacing']['amount'] . $field['values']['line_spacing']['unit'];
                     }
 
@@ -555,7 +594,56 @@ class Styling extends Base {
         // Save the final properties to the fields array. This is then later processed to output css.
         $this->fields[$field_ID]['properties'] = $uniques;
         
-    }    
+    }
+
+    /**
+     * Formats the values of a border field into a border shorthand
+     *
+     * @param   array   $values The values for the border, containing a width, style and color
+     * @return  string  The border shorthand
+     */
+    private function format_border( array $values ): string {
+
+        $amount = isset($values['width']['amount']) && is_scalar($values['width']['amount']) ? $values['width']['amount'] : '';
+        $unit   = isset($values['width']['unit']) && is_scalar($values['width']['unit']) ? $values['width']['unit'] : '';
+        $style  = isset($values['style']) && is_scalar($values['style']) ? $values['style'] : '';
+        $color  = isset($values['color']) && is_scalar($values['color']) ? $values['color'] : '';
+
+        return $amount . $unit . ' ' . $style . ' ' . $color;
+
+    }
+
+    /**
+     * Sanitizes a css value, so it can not break out of a declaration, rule or style tag
+     *
+     * @param   mixed   $value  The css value
+     * @return  string  The sanitized value
+     */
+    private static function sanitize_css_value( $value ): string {
+
+        if( ! is_scalar($value) ) {
+            return '';
+        }
+
+        return trim( str_replace( ['{', '}', '<', '>', ';'], '', (string) $value ) );
+
+    }
+
+    /**
+     * Sanitizes a css selector or media query value, so it can not break out of a rule or style tag
+     *
+     * @param   mixed   $selector  The css selector
+     * @return  string  The sanitized selector
+     */
+    private static function sanitize_css_selector( $selector ): string {
+
+        if( ! is_scalar($selector) ) {
+            return '';
+        }
+
+        return trim( str_replace( ['{', '}', '<', ';'], '', (string) $selector ) );
+
+    }
 
     /**
      * Retrieves our css fields and properties from the database.
@@ -574,7 +662,7 @@ class Styling extends Base {
             $this->set_fields('customize_save_after');
             $this->fields       = isset($this->fields) && is_array($this->fields) ? $this->fields : [];
         } else {
-            $customizerValues   = maybe_unserialize( get_option('wpcf_customizer_css_fields') );
+            $customizerValues   = Framework::maybe_unserialize( get_option('wpcf_customizer_css_fields') );
             $this->fields       = is_array($customizerValues) ? $customizerValues : [];
         }
 
@@ -585,10 +673,8 @@ class Styling extends Base {
 
         if( is_array($optionFrames) ) {
             foreach( $optionFrames as $page ) {
-                if( isset($page['id']) && $page['id'] ) {
-                    $optionValues   = maybe_unserialize( get_option('wpcf_options_css_fields_' . $page['id']) );
-                }
-                $optionFields   = isset($optionValues) && is_array($optionValues) ? $optionValues: [];
+                $optionValues   = isset($page['id']) && $page['id'] ? Framework::maybe_unserialize( get_option('wpcf_options_css_fields_' . $page['id']) ) : [];
+                $optionFields   = is_array($optionValues) ? $optionValues : [];
                 $this->fields   = $optionFields + $this->fields; // Customizerfields precede over optionFields
             }
         }         
@@ -596,9 +682,8 @@ class Styling extends Base {
         /**
          * Loads the fields for singular templates
          */
-        if( is_singular() ) {
-            global $post;
-            $metaValues     = get_post_meta( $post->ID, 'wpcf_singular_css_fields', true );
+        if( is_singular() && get_queried_object_id() ) {
+            $metaValues     = get_post_meta( get_queried_object_id(), 'wpcf_singular_css_fields', true );
             $metaFields     = is_array($metaValues) ? $metaValues : [];
             $this->fields   = $metaFields + $this->fields;
         }
@@ -623,15 +708,23 @@ class Styling extends Base {
             $properties = '';            
             
             // Some fields are used in the customizer to update content. Those are skipped here.
-            if( isset($field['selector']['html']) || isset($field['selector']['attr']) ) {
+            if( ! is_array($field) || ! isset($field['selector']) || isset($field['selector']['html']) || isset($field['selector']['attr']) ) {
+                continue;
+            }
+
+            if( ! isset($field['properties']) || ! is_array($field['properties']) ) {
                 continue;
             }
 
             // Only add the style if we have values for it 
             foreach( $field['properties'] as $property => $value ) {
 
+                // Values may never break out of their declaration
+                $property   = preg_replace( '/[^a-zA-Z0-9\-]/', '', (string) $property );
+                $value      = self::sanitize_css_value( $value );
+
                 // Skip properties without value
-                if( ! $value ) {
+                if( ! $value || ! $property ) {
                     continue;
                 }
 
@@ -651,11 +744,11 @@ class Styling extends Base {
             if( isset($field['selector']['max-width'])  || isset($field['selector']['min-width']) ) {
                 $value      = isset($field['selector']['max-width']) ? $field['selector']['max-width'] : $field['selector']['min-width'];
                 $width      = isset($field['selector']['max-width']) ? 'max-width:' : 'min-width:';
-                $style     .= '@media screen and (' . $width  . ' ' . $value . ') {';
+                $style     .= '@media screen and (' . $width  . ' ' . str_replace( ['(', ')'], '', self::sanitize_css_selector($value) ) . ') {';
             }               
             
             // Add our styling accordingly.
-            $selector   = isset( $field['selector']['selector'] ) ? $field['selector']['selector'] : $field['selector'];            
+            $selector   = self::sanitize_css_selector( isset( $field['selector']['selector'] ) ? $field['selector']['selector'] : $field['selector'] );            
             $style     .= $selector . '{' . $properties . '}';
 
             // Close our media query
@@ -665,7 +758,8 @@ class Styling extends Base {
             
         }
         
-        $style = $style ? '<style type="text/css">' . $style . '</style>' : '';
+        // Filtered properties may never close the style tag
+        $style = $style ? '<style type="text/css">' . str_ireplace( '</style', '<\/style', $style ) . '</style>' : '';
         
         echo $style;
         
@@ -688,7 +782,7 @@ class Styling extends Base {
         foreach( $this->fields as $field ) {
             
             // Only typographic fields are supported
-            if( $field['type'] != 'typography') {
+            if( ! isset($field['type']) || $field['type'] != 'typography' || ! isset($field['values']) || ! is_array($field['values']) ) {
                 continue;
             }
 
@@ -697,7 +791,7 @@ class Styling extends Base {
                 $this->fonts = Framework::$fonts;  
             }              
             
-            foreach( $this->fonts as $key => $set ) {
+            foreach( (array) $this->fonts as $key => $set ) {
                 
                 if( ! isset($field['values']['font']) || ! isset($set[$field['values']['font']]) ) {
                     continue;
@@ -707,8 +801,11 @@ class Styling extends Base {
                 if( $key == 'google' ) {
 
                     // Font weights, grouped per font so we can support multiple fonts settings with the same fonts, but different weights.
-                    if( isset($field['values']['font_weight']) && $field['values']['font_weight'] && in_array($field['values']['font_weight'], $set[$field['values']['font']]['weights']) ) {
-                        $italic = isset($field['values']['italic']) && $field['values']['italic'] && in_array('italic', $set[$field['values']['font']]['styles']) ? 'i' : '';
+                    $font_weights = isset($set[$field['values']['font']]['weights']) ? (array) $set[$field['values']['font']]['weights'] : [];
+                    $font_styles  = isset($set[$field['values']['font']]['styles']) ? (array) $set[$field['values']['font']]['styles'] : [];
+
+                    if( isset($field['values']['font_weight']) && $field['values']['font_weight'] && in_array($field['values']['font_weight'], $font_weights) ) {
+                        $italic = isset($field['values']['italic']) && $field['values']['italic'] && in_array('italic', $font_styles) ? 'i' : '';
                         $weights[$field['values']['font']][] = $field['values']['font_weight'] . $italic; 
                     } else {
                         $weights[$field['values']['font']][] = 400;    
@@ -722,15 +819,15 @@ class Styling extends Base {
                     
                     // Normal fonts
                     if( isset($field['values']['load']['normal']) && $field['values']['load']['normal'] ) {
-                        $normals = $set[$field['values']['font']]['weights'];
+                        $normals = $font_weights;
                         
                         // Weights are merged because we might have another italic weight.
                         $weights[$field['values']['font']] = array_merge( $weights[$field['values']['font']], $normals ); 
                     }  
 
                     // Italic fonts, if available
-                    if( isset($field['values']['load']['italic']) && $field['values']['load']['italic'] && in_array('italic', $set[$field['values']['font']]['styles']) ) { 
-                        foreach( $set[$field['values']['font']]['weights'] as $weight ) {
+                    if( isset($field['values']['load']['italic']) && $field['values']['load']['italic'] && in_array('italic', $font_styles) ) { 
+                        foreach( $font_weights as $weight ) {
                             $italics[] = $weight . 'i'; 
                         }
                         
@@ -792,38 +889,40 @@ class Styling extends Base {
                 $bind       = '';
                 
                 // The field should have properties, unless we have a content or attribute field
-                if( $field['properties'] || isset($field['selector']['html']) || isset($field['selector']['attr']) ) {
+                if( ! empty($field['properties']) || isset($field['selector']['html']) || isset($field['selector']['attr']) ) {
                 
-                    $selector   = isset( $field['selector']['selector'] ) ? $field['selector']['selector'] : $field['selector'];
+                    // All dynamic strings are JSON encoded, so they can not break out of the script
+                    $selector   = self::js_string( isset( $field['selector']['selector'] ) ? $field['selector']['selector'] : $field['selector'] );
+                    $setting    = ( isset($field['group']) ? $field['group'] : '' ) . '[' . $id . ']';
                     
                     // The output might differ per field type
                     if( isset($field['selector']['html']) ) {
                         $target = 'html(newValue)';    
                     } elseif( isset( $field['selector']['attr']) ) {
-                        $target = 'attr("' . $field['selector']['attr'] . '", newValue)';
+                        $target = 'attr(' . self::js_string($field['selector']['attr']) . ', newValue)';
                     } elseif($field['properties']) {
-                        $target = 'css("' . array_keys($field['properties'])[0] . '", newValue)';
+                        $target = 'css(' . self::js_string(array_keys($field['properties'])[0]) . ', newValue)';
                     }
 
                     switch( $field['type'] ) {
                         case 'dimension':                       
-                            $script .= 'wp.customize( "' . $field['group'] . '[' . $id . '][unit]", function( value ) {
+                            $script .= 'wp.customize( ' . self::js_string($setting . '[unit]') . ', function( value ) {
                                 value.bind( function( newValue ) {
-                                    newValue = wp.customize( "' . $field['group'] . '[' . $id . '][amount]" )._value + newValue;
-                                    $("' . $selector . '").' . $target . ';
+                                    newValue = wp.customize( ' . self::js_string($setting . '[amount]') . ' )._value + newValue;
+                                    $(' . $selector . ').' . $target . ';
                                 } );
                             } );';
-                            $script .= 'wp.customize( "' . $field['group'] . '[' . $id . '][amount]", function( value ) {
+                            $script .= 'wp.customize( ' . self::js_string($setting . '[amount]') . ', function( value ) {
                                 value.bind( function( newValue ) {
-                                    newValue = newValue + wp.customize( "' . $field['group'] . '[' . $id . '][unit]" )._value;
-                                    $("' . $selector . '").' . $target . ';
+                                    newValue = newValue + wp.customize( ' . self::js_string($setting . '[unit]') . ' )._value;
+                                    $(' . $selector . ').' . $target . ';
                                 } );
                             } );';                             
                             break;
                         default:
-                            $script .= 'wp.customize( "' . $field['group'] . '[' . $id . ']", function( value ) {
+                            $script .= 'wp.customize( ' . self::js_string($setting) . ', function( value ) {
                                 value.bind( function( newValue ) {
-                                    $("' . $selector . '").' . $target . ';
+                                    $(' . $selector . ').' . $target . ';
                                 } );
                             } );';                      
                     }
@@ -839,6 +938,17 @@ class Styling extends Base {
             
         }, 100);
      
+    }
+
+    /**
+     * Encodes a value as a JavaScript string literal that can safely be used within inline scripts
+     *
+     * @param   mixed   $value  The value to encode
+     * @return  string  The encoded string, including quotes
+     */
+    private static function js_string( $value ): string {
+        $encoded = wp_json_encode( is_scalar($value) ? (string) $value : '', JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+        return $encoded ? $encoded : '""';
     }    
     
 }
