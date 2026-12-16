@@ -28,22 +28,22 @@ class Typography implements Field {
         // Retrieve our configurations
         $configurations = self::configurations();
         foreach( ['normal', 'italic', 'select', 'weights'] as $label ) {
-            ${$label}   = isset($field['labels']['select']) ? $field['labels'][$label] : $configurations['labels'][$label];
+            ${$label}   = isset($field['labels'][$label]) ? $field['labels'][$label] : $configurations['labels'][$label];
         } ?>       
 
             <div class="wpcf-typography-font-select">
                 <select class="wpcf-typography-fonts" name="<?php echo esc_attr($field['name']); ?>[font]" id="<?php echo esc_attr($field['id']); ?>-font" >
 
-                    <option value=""><?php echo $select; ?></option>
+                    <option value=""><?php echo esc_html($select); ?></option>
                 
                     <?php foreach( $configurations['properties']['fonts'] as $fontspace => $types ) { ?>
                         
                         <optgroup label="<?php echo esc_attr( ucfirst($fontspace) ); ?>">    
                         
                         <?php foreach( $types as $key => $font ) { ?>         
-                            <?php $display = isset($font['example']) ? esc_url($font['example']) : WP_CUSTOM_FIELDS_ASSETS_URL . 'img/' . $key . '.png'; // Allows for custom fonts ?> 
+                            <?php $display = isset($font['example']) ? esc_url($font['example']) : esc_url(WP_CUSTOM_FIELDS_ASSETS_URL . 'img/' . $key . '.png'); // Allows for custom fonts ?> 
                             <option data-display="<?php echo $display; ?>" value="<?php echo esc_attr($key); ?>" <?php selected( isset($field['values']['font']) ? $field['values']['font'] : '', $key); ?>>
-                                <?php echo esc_html( $font['name'] ); ?>
+                                <?php echo esc_html( isset($font['name']) ? $font['name'] : $key ); ?>
                             </option>
                         <?php } ?>
                         
@@ -97,11 +97,11 @@ class Typography implements Field {
                     // Style Buttons
                     foreach($configurations['properties']['styles'] as $key => $style) { 
                 ?>
-                    <ul class="wpcf-typography-'<?php echo esc_attr($key); ?> wpcf-icon-list"> 
+                    <ul class="wpcf-typography-<?php echo esc_attr($key); ?> wpcf-icon-list"> 
             
                         <?php 
                             foreach( $style as $value => $icon ) {
-                                $checked = is_array($field['values']) && in_array($value, $field['values']) ? ' checked="checked" ' : '';   
+                                $checked = isset($field['values']) && is_array($field['values']) && in_array($value, $field['values'], true) ? ' checked="checked" ' : '';   
                                 $name = $key == 'styles' ? $field['name'] . '[' . $value . ']' : $field['name'] . '[' . $key . ']';
                                 $type = $key == 'styles' ? 'checkbox' : 'radio';         
                         ?>

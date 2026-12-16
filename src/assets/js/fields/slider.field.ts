@@ -3,7 +3,9 @@ export const SliderField = (framework: HTMLElement) => {
         const sliderValueElement = slider.nextElementSibling as HTMLElement;
 
         slider.addEventListener('input', (event: Event) => {
-            sliderValueElement.innerHTML = (event?.target as HTMLInputElement)?.value;
+            if (sliderValueElement) {
+                sliderValueElement.textContent = (event?.target as HTMLInputElement)?.value;
+            }
         });
     });
 }

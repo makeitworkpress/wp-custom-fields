@@ -42,7 +42,7 @@ class Typography extends WP_Customize_Control {
         <div class="wpcf-typography-font-select">
             <select class="wpcf-typography-fonts" <?php $this->link('font'); ?> >
 
-                <option value=""><?php echo $configurations['labels']['select']; ?></option>
+                <option value=""><?php echo esc_html($configurations['labels']['select']); ?></option>
 
                 <?php foreach( $configurations['properties']['fonts'] as $fontspace => $types ) { ?>
 
@@ -51,7 +51,7 @@ class Typography extends WP_Customize_Control {
                     <?php foreach( $types as $key => $font ) { ?>         
                         <?php $display = isset($font['example']) ? $font['example'] : WP_CUSTOM_FIELDS_ASSETS_URL . 'img/' . $key . '.png'; ?>
                         <option data-display="<?php echo esc_attr($display); ?>" value="<?php echo esc_attr($key); ?>" <?php selected($this->value('font'), $key); ?>>
-                            <?php echo $font['name']; ?>
+                            <?php echo esc_html($font['name']); ?>
                         </option>
                     <?php } ?>
 
@@ -67,10 +67,10 @@ class Typography extends WP_Customize_Control {
             <div class="wpcf-typography-weight">
                 <i class="material-icons">format_bold</i>
                 <select <?php $this->link( 'font_weight' ); ?>>
-                    <option value=""><?php echo $configurations['labels']['weights']; ?></option>
+                    <option value=""><?php echo esc_html($configurations['labels']['weights']); ?></option>
                     <?php foreach( $configurations['properties']['weights'] as $weight => $label ) { ?>
-                        <option value="<?php echo $weight; ?>" <?php selected( $this->value( 'font_weight' ), $weight ); ?>>
-                            <?php echo $label; ?>
+                        <option value="<?php echo esc_attr($weight); ?>" <?php selected( $this->value( 'font_weight' ), $weight ); ?>>
+                            <?php echo esc_html($label); ?>
                     </option>
                     <?php } ?>
                 </select>
@@ -78,12 +78,12 @@ class Typography extends WP_Customize_Control {
             
             <?php foreach( $configurations['properties']['dimensions'] as $key => $label ) { ?>
                 <div class="wpcf-dimensions-input">
-                    <i class="material-icons"><?php echo 'format_' . $key; ?></i>
-                    <input <?php $this->link( $key . 'amount' ); ?> value="<?php echo esc_attr($this->value($key . 'amount')); ?>" type="number" step="0.01" placeholder="<?php echo $label; ?>" />
+                    <i class="material-icons"><?php echo esc_html('format_' . $key); ?></i>
+                    <input <?php $this->link( $key . 'amount' ); ?> value="<?php echo esc_attr($this->value($key . 'amount')); ?>" type="number" step="0.01" placeholder="<?php echo esc_attr($label); ?>" />
                     <select <?php $this->link( $key . 'unit' ); ?>>
                         <?php foreach($dimensions['properties']['units'] as $measure) { ?>
-                            <option value="<?php echo $measure; ?>" <?php selected( $this->value( $key . 'unit' ), $measure ); ?>>
-                                <?php echo $measure; ?>
+                            <option value="<?php echo esc_attr($measure); ?>" <?php selected( $this->value( $key . 'unit' ), $measure ); ?>>
+                                <?php echo esc_html($measure); ?>
                             </option>
                         <?php } ?>
                     </select>
@@ -94,7 +94,7 @@ class Typography extends WP_Customize_Control {
 
         <div class="wpcf-typography-appearance">
             <?php foreach( $configurations['properties']['styles'] as $key => $style ) { ?>
-                <ul class="wpcf-typography-<?php echo $key; ?> wpcf-icon-list"> 
+                <ul class="wpcf-typography-<?php echo esc_attr($key); ?> wpcf-icon-list"> 
 
                 <?php foreach( $style as $value => $icon ) { ?>
                     <?php
@@ -102,8 +102,8 @@ class Typography extends WP_Customize_Control {
                         $type = $key == 'styles' ? 'checkbox' : 'radio';
                     ?>
                     <li>
-                        <input name="<?php echo $name; ?>" id="<?php echo $this->id . $value; ?>" <?php $this->link( $name ); ?> type="<?php echo $type; ?>"  value="<?php echo $value; ?>" <?php checked( $this->value($name) ); ?>/>
-                        <label for="<?php echo $this->id . $value; ?>"><i class="material-icons"><?php echo $icon; ?></i></label>
+                        <input name="<?php echo esc_attr($name); ?>" id="<?php echo esc_attr($this->id . $value); ?>" <?php $this->link( $name ); ?> type="<?php echo esc_attr($type); ?>"  value="<?php echo esc_attr($value); ?>" <?php checked( $this->value($name) ); ?>/>
+                        <label for="<?php echo esc_attr($this->id . $value); ?>"><i class="material-icons"><?php echo esc_html($icon); ?></i></label>
                     </li>
                 <?php } ?>
 
@@ -117,8 +117,8 @@ class Typography extends WP_Customize_Control {
                     continue;
             ?>
             <label>
-                <input <?php $this->link( 'load' . $key ); ?> type="checkbox" value="<?php echo $key; ?>" <?php checked( $this->value('load' . $key) ); ?>/>
-                <?php echo $label; ?>
+                <input <?php $this->link( 'load' . $key ); ?> type="checkbox" value="<?php echo esc_attr($key); ?>" <?php checked( $this->value('load' . $key) ); ?>/>
+                <?php echo esc_html($label); ?>
             </label>
 		<?php }
 	}

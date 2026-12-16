@@ -6,7 +6,12 @@ export const OptionsLayout = (framework) => {
         return;
     }
 
-    const scrollHeader = framework.querySelector('.wpcf-notifications') as HTMLElement;
+    const scrollHeader = framework.querySelector('.wpcf-notifications') as HTMLElement | null;
+
+    if (! scrollHeader) {
+        return;
+    }
+
     const scrollWidth = scrollHeader.offsetWidth;
     let scrollPosition = 0;
 

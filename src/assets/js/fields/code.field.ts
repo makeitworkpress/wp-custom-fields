@@ -6,7 +6,7 @@ declare var wp;
 
 export const CodeField = (framework) => {
 
-    if (typeof (wp as any).codeEditor === 'undefined') {
+    if (typeof wp === 'undefined' || typeof (wp as any).codeEditor === 'undefined') {
         return;
     }
 

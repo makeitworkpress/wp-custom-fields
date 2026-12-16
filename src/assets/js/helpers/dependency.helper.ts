@@ -13,7 +13,6 @@ export const DependencyHelper = (framework: HTMLElement) => {
         const equation = field?.getAttribute('data-equation');
         const source = field?.getAttribute('data-source');
         const value = field?.getAttribute('data-value');
-
         
         if (!equation || !source || !value) {
             return;
@@ -21,61 +20,66 @@ export const DependencyHelper = (framework: HTMLElement) => {
 
         // Target fields
         const selector = item.classList.contains('wpcf-repeatable-field') ? '.wpcf-repeatable-group' : '.wpcf-fields';
-        const target = item.closest(selector)?.querySelector(`.field-id-${source}`);
-        const input = target?.querySelector('input');
-        const select = target?.querySelector('select');
+        const target = Array.from(item.closest(selector)?.querySelectorAll('.wpcf-field') || []).find(
+            (element) => element.classList.contains(`field-id-${source}`)
+        ) as HTMLElement | undefined;
 
-
-        // Select fields (only supports single select fields)
-        if (select) {
-            jQuery(select).on('change', function() {
-                compare(this, item, equation, value);
-            });
+        if (!target) {
+            return;
         }
 
-        // Input fields (only supports simple input fields)
-        if (input) {
-            jQuery(input).on('change', function() {
-                compare(this, item, equation, value);
-            });
-        }
+        // Listen to all inputs and selects of the source field, so radio buttons and multiple checkboxes are supported as well
+        target.querySelectorAll('input, select').forEach((input: Element) => {
+            jQuery(input).on('change', () => compare(target, item, equation, value));
+        });
     });
 
     /**
-     * Compare values
-     * @param {HTMLInputElement | HTMLSelectElement } changedField The field that changed is value
-     * @param {Element} dependentField The field that depents on the changed field
-     * @param {string | null} equation The equation to compare
-     * @param {string | null} value The value to compare for 
+     * Retrieves the current value of a source field
+     * @param {HTMLElement} target The source field
+     * @param {string} value The value the dependent field looks for, used for fields that may have multiple values
      */
-    function compare(changedField: HTMLInputElement | HTMLSelectElement, dependentField: Element, equation: string | null, value: string | null) {
-        let changedFieldValue = changedField.value;
+    function getValue(target: HTMLElement, value: string): string {
+        const select = target.querySelector('select') as HTMLSelectElement | null;
 
-        // Checkboxes
-        if (changedField.type === 'checkbox') {
-            changedField = changedField as HTMLInputElement;
-
-            if (changedField.checked && changedField.dataset.key === value) {
-                changedFieldValue = value;
-            } else if (!changedField.checked && changedField.dataset.key === value) {
-                changedFieldValue = '';
+        if (select) {
+            if (select.multiple) {
+                return Array.from(select.selectedOptions).some((option) => option.value === value) ? value : '';
             }
+            return select.value;
         }
 
+        const radios = target.querySelectorAll('input[type="radio"]') as NodeListOf<HTMLInputElement>;
+
+        if (radios.length) {
+            return Array.from(radios).find((radio) => radio.checked)?.value ?? '';
+        }
+
+        const checkboxes = target.querySelectorAll('input[type="checkbox"]') as NodeListOf<HTMLInputElement>;
+
+        if (checkboxes.length) {
+            return Array.from(checkboxes).some((checkbox) => checkbox.checked && checkbox.dataset.key === value) ? value : '';
+        }
+
+        return (target.querySelector('input') as HTMLInputElement | null)?.value ?? '';
+    }
+
+    /**
+     * Compare values
+     * @param {HTMLElement} target The source field that changed its value
+     * @param {Element} dependentField The field that depents on the changed field
+     * @param {string} equation The equation to compare
+     * @param {string} value The value to compare for 
+     */
+    function compare(target: HTMLElement, dependentField: Element, equation: string, value: string) {
+        const currentValue = getValue(target, value);
+
         if (equation === '=') {
-            if (changedFieldValue === value) {
-                dependentField.classList.add('active');
-            } else {
-                dependentField.classList.remove('active');
-            }
+            dependentField.classList.toggle('active', currentValue === value);
         }
 
         if (equation === '!=') {
-            if (changedFieldValue !== value) {
-                dependentField.classList.add('active');
-            } else {
-                dependentField.classList.remove('active');
-            }
+            dependentField.classList.toggle('active', currentValue !== value);
         }
     }
 };

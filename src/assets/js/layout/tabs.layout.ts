@@ -5,26 +5,29 @@ export const TabsLayout = function() {
         tab.addEventListener('click', function(e) {
             e.preventDefault();
 
-            const activeTab = this.getAttribute('href');
+            const framework = this.closest('.wpcf-framework');
+            const activeTab = this.getAttribute('href') || '';
             const section = activeTab.replace('#', '');
-            const frame = this.closest('.wpcf-framework').id;
+
+            if (! framework || ! section) {
+                return;
+            }
+
+            const frame = framework.id;
 
             // Change our active section
-            const customFieldsSection = document.querySelector(`#wp_custom_fields_section_${frame}`) as HTMLInputElement;
+            const customFieldsSection = document.getElementById(`wp_custom_fields_section_${frame}`) as HTMLInputElement | null;
             if (customFieldsSection) {
                 customFieldsSection.value = section;
             }
 
             // Remove current active classes
-            const framework = this.closest('.wpcf-framework');
-            if (framework) {
-                framework.querySelectorAll('.wpcf-tabs a').forEach(tab => tab.classList.remove('active'));
-                framework.querySelectorAll('.wpcf-section').forEach(section => section.classList.remove('active'));
-            }
+            framework.querySelectorAll('.wpcf-tabs a').forEach(tab => tab.classList.remove('active'));
+            framework.querySelectorAll('.wpcf-section').forEach(section => section.classList.remove('active'));
 
-            // Add active class to our new things
+            // Add active class to our new things, within this framework only
             this.classList.add('active');
-            const newActiveTab = document.querySelector(activeTab);
+            const newActiveTab = Array.from(framework.querySelectorAll('.wpcf-section')).find((element: Element) => element.id === section) as HTMLElement | undefined;
             if (newActiveTab) {
                 newActiveTab.classList.add('active');
             }

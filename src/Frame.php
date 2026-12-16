@@ -110,9 +110,9 @@ class Frame {
         // Default public variables
         $this->class                    = isset($frame['class']) ? esc_attr($frame['class']) : '';
         $this->current_section          = '';
-        $this->id                       = esc_attr($frame['id']);
+        $this->id                       = isset($frame['id']) ? esc_attr($frame['id']) : '';
         $this->sections                 = [];
-        $this->title                    = esc_html($frame['title']);
+        $this->title                    = isset($frame['title']) ? esc_html($frame['title']) : '';
         $this->type                     = '';
 
         // Default option page settings
@@ -127,7 +127,8 @@ class Frame {
             'setting_fields'        => ''
         ];
 
-        // Include our scripts and media
+        // Include our styles (if not yet enqueued, such as for frames on custom screens), scripts and media
+        Framework::instance()->enqueue_styles();
         wp_enqueue_media();  
 
         if( ! wp_script_is('alpha-color-picker') ) {
@@ -152,8 +153,9 @@ class Frame {
             return;
         
         // Current section
-        $transient              = get_transient( 'wp_custom_fields_current_section_' . $this->frame['id'] );
-        $this->current_section  = ! empty( $transient ) ? $transient : array_values($this->frame['sections'])[0]['id'];   
+        $transient              = get_transient( 'wp_custom_fields_current_section_' . ( isset($this->frame['id']) ? $this->frame['id'] : '' ) );
+        $first_section          = reset($this->frame['sections']);
+        $this->current_section  = ! empty( $transient ) ? $transient : ( isset($first_section['id']) ? $first_section['id'] : '' );
         
         // Loop through our sections
         foreach( $this->frame['sections'] as $key => $section ) {
@@ -198,16 +200,14 @@ class Frame {
     private function populate_field( array $field = [] ): array {
         
         // Populate our variables
-        $field                  = $field;
         $field['classes']       = isset( $field['columns'] )            ?  'wpcf-' . esc_attr($field['columns']) : 'wpcf-full';
         $field['description']   = isset( $field['description'] )        ?  esc_textarea($field['description'])      : '';
         $field['dependency']    = isset( $field['dependency'] ) && $field['dependency'] ?  $field['dependency'] : [];
-        $field['form']          = '<div class="error notice"><p>' . sprintf( __('The given field class does not exist for the field with id: %s', 'wpcf'), $field['id']) . '</p></div>';
+        $field['form']          = '<div class="error notice"><p>' . sprintf( esc_html__('The given field class does not exist for the field with id: %s', 'wpcf'), esc_html($field['id']) ) . '</p></div>';
         $field['type']          = isset($field['type']) ? esc_attr($field['type']) : 'unknown';
 
         // Make sure our IDs do not contain brackets
-        $field['id']            = str_replace( '[', '_', esc_attr($field['id']) ); 
-        $field['id']            = str_replace( ']', '', esc_attr($field['id']) ); 
+        $field['id']            = str_replace( ['[', ']'], ['_', ''], esc_attr($field['id']) );
         $field['name']          = isset( $field['name'] )               ? esc_attr($field['name'])          : $field['id'];
         
         $field['placeholder']   = isset( $field['placeholder'] )        ? esc_attr($field['placeholder'])   : '';
@@ -229,12 +229,10 @@ class Frame {
 
         // We should have a field type
         if( $field['type'] == 'unknown' ) {
-            $field['form']      = '<div class="error notice"><p>' . sprintf( __('The type is not defined for the field with id: %s', 'wpcf'), $field['id']) . '</p></div>';
+            $field['form']      = '<div class="error notice"><p>' . sprintf( esc_html__('The type is not defined for the field with id: %s', 'wpcf'), esc_html($field['id']) ) . '</p></div>';
             return $field;
         }
 
-        $field['type']          = esc_attr($field['type']);
-        
         // The class
         $class                  = apply_filters( 'wp_custom_fields_field_class', 'MakeitWorkPress\WP_Custom_Fields\Fields\\' . ucfirst( $field['type'] ), $field );
         
@@ -244,8 +242,8 @@ class Frame {
             $configurations     = $class::configurations();
         
             // Check if there is a default value set up, and whether there is a value already stored for the specific field
-            $default            = isset( $field['default'] )            ? $field['default'] : $configurations['defaults'];
-            $field['values']    = isset( $this->values[$field['id']] )  ? maybe_unserialize( $this->values[$field['id']] ) : $default; 
+            $default            = isset( $field['default'] )            ? $field['default'] : ( isset($configurations['defaults']) ? $configurations['defaults'] : '' );
+            $field['values']    = isset( $this->values[$field['id']] )  ? Framework::maybe_unserialize( $this->values[$field['id']] ) : $default; 
 
             // Get the buffered string output from our rendered templates
             ob_start();

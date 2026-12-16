@@ -109,12 +109,14 @@ class Meta {
         if( $this->type == 'post' ) {
             add_action( 'add_meta_boxes', [$this, 'add'], 10, 1 );
             add_action( 'save_post', [$this, 'save'], 10, 1 );
+            add_action( 'save_post', [$this, 'save_defaults'], 5, 3 ); // Before the styling is generated
         }
         
         // Taxonomy metabox @todo add check for existing taxonomies
         if( $this->type == 'term' && isset($this->meta_box['taxonomy']) ) {
             add_action( $this->meta_box['taxonomy'] . '_edit_form', [$this, 'add'], 20, 1 );
             add_action( 'edited_' . $this->meta_box['taxonomy'], [$this, 'save'], 10, 1 );   
+            add_action( 'created_' . $this->meta_box['taxonomy'], [$this, 'save_defaults'], 10, 1 );
         }
 
         // User metabox
@@ -123,6 +125,7 @@ class Meta {
             add_action( 'edit_user_profile', [$this, 'add'] );
             add_action( 'personal_options_update', [$this, 'save'] );
             add_action( 'edit_user_profile_update', [$this, 'save'] );   
+            add_action( 'user_register', [$this, 'save_defaults'], 10, 1 );
         }      
       
     }
@@ -194,8 +197,7 @@ class Meta {
                         continue;
                     } 
 
-                    $field['id']                = str_replace( '[', '_', esc_attr($field['id']) ); 
-                    $field['id']                = str_replace( ']', '', esc_attr($field['id']) );
+                    $field['id']                = str_replace( ['[', ']'], ['_', ''], esc_attr($field['id']) );
                     $value                      = get_metadata( $this->type, $object->ID, $field['id'], true );
                     
                     // Only add to the fields if we have an actual value
@@ -236,7 +238,12 @@ class Meta {
         }
         
         // Some pages do not have the nonce
-        if( ! isset($_POST['wp-custom-fields-metaboxes-nonce-' . $this->meta_box['id']]) ) {
+        if( ! isset($this->meta_box['id']) || ! isset($_POST['wp-custom-fields-metaboxes-nonce-' . $this->meta_box['id']]) ) {
+            return;
+        }
+
+        // Revisions are never saved, the parent post is saved instead
+        if( $this->type == 'post' && wp_is_post_revision($id) ) {
             return;
         }
 
@@ -249,9 +256,14 @@ class Meta {
         if( $this->type == 'user' && ! current_user_can('edit_users') ) {
             return;  
         }  
+
+        // The user should be able to edit this specific object
+        if( ! $this->can_edit_object($id) ) {
+            return;
+        }
          
         // Check our nonces
-        if( ! wp_verify_nonce( $_POST['wp-custom-fields-metaboxes-nonce-' . $this->meta_box['id']], 'wp-custom-fields-metaboxes-' . $this->meta_box['id'] ) ) {
+        if( ! wp_verify_nonce( sanitize_text_field( wp_unslash($_POST['wp-custom-fields-metaboxes-nonce-' . $this->meta_box['id']]) ), 'wp-custom-fields-metaboxes-' . $this->meta_box['id'] ) ) {
             return;
         }
         
@@ -298,6 +310,64 @@ class Meta {
     }
 
     /**
+     * Saves the default values of fields when a new post, term or user is created.
+     * This makes default values available for objects that are created without the edit screen (for example programmatically),
+     * and for terms, which do not display the fields when they are added. Existing values are never overwritten.
+     *
+     * @param int       $id     The id of the created object
+     * @param mixed     $post   The post object (only for posts)
+     * @param bool      $update Whether an existing post is updated (only for posts)
+     */
+    public function save_defaults( $id, $post = null, $update = false ): void {
+
+        $id = intval($id);
+
+        if( ! $id || ! isset($this->meta_box['id']) || ! self::should_save_defaults($this->meta_box, $this->type) ) {
+            return;
+        }
+
+        // Only new posts of the post types the metabox is displayed on
+        if( $this->type == 'post' ) {
+
+            if( $update || wp_is_post_revision($id) || wp_is_post_autosave($id) ) {
+                return;
+            }
+
+            $screens = isset($this->meta_box['screen']) && ! is_object($this->meta_box['screen']) ? (array) $this->meta_box['screen'] : [];
+
+            if( ! in_array(get_post_type($id), $screens, true) ) {
+                return;
+            }
+
+        }
+
+        $defaults = self::get_default_values( $this->meta_box );
+
+        if( ! $defaults ) {
+            return;
+        }
+
+        // Metaboxes that save each field under its own key. Empty values are not saved, similar to the save method.
+        if( $this->single ) {
+
+            foreach( $defaults as $key => $value ) {
+                if( ! empty($value) && ! metadata_exists($this->type, $id, $key) ) {
+                    add_metadata( $this->type, $id, $key, $value, true );
+                }
+            }
+
+            return;
+
+        }
+
+        // Metaboxes that save all fields under one key
+        if( ! metadata_exists($this->type, $id, $this->meta_box['id']) ) {
+            add_metadata( $this->type, $id, $this->meta_box['id'], $defaults, true );
+        }
+
+    }
+
+    /**
      * Searches for relational posts and saves relations
      * 
      * @param array $output The output that is being saved
@@ -306,12 +376,25 @@ class Meta {
      */
     private function save_relations( $output, $id ) {
 
+        if( ! isset($this->meta_box['sections']) || ! is_array($this->meta_box['sections']) ) {
+            return;
+        }
+
         /**
          * Searches for relational fields and updates relations accordingly
          */
         foreach( $this->meta_box['sections'] as $section) {
+
+            if( ! isset($section['fields']) || ! is_array($section['fields']) ) {
+                continue;
+            }
  
             foreach( $section['fields'] as $field ) {
+
+                // Fields should be valid
+                if( ! isset($field['id']) || ! isset($field['type']) ) {
+                    continue;
+                }
 
                 // Key for retrieving and saving new values
                 $meta_key = $this->single ? $field['id'] : $this->meta_box['id'];
@@ -349,7 +432,7 @@ class Meta {
                     }
 
                     $term = get_term($id);
-                    if( $term->taxonomy != $field['source'] ) {
+                    if( ! $term || is_wp_error($term) || $term->taxonomy != $field['source'] ) {
                         continue;
                     }
 
@@ -369,18 +452,33 @@ class Meta {
                     foreach( $output[$field['id']] as $target_id ) {
 
                         // We can't enforce relations if the target is the same as the origin
-                        if( $target_id == $id ) {
+                        if( ! is_numeric($target_id) || $target_id == $id ) {
+                            continue;
+                        }
+
+                        $target_id = intval($target_id);
+
+                        // The target should be valid and editable by the current user
+                        if( ! $this->is_valid_relation_target($target_id, $field, true) ) {
                             continue;
                         }
 
                         // The current value at the relational post
                         $current_target = get_metadata( $this->type, $target_id, $meta_key, true ); 
                         
-                        // Adds the id of the item we're saving to the array 
+                        // Adds the id of the item we're saving to the array (only once)
                         if( $this->single ) {
-                            $current_target = is_array($current_target) ? array_push($current_target, $id) : [$id];
+                            $current_target = is_array($current_target) ? $current_target : [];
+                            if( ! in_array($id, $current_target) ) {
+                                $current_target[] = $id;
+                            }
                         } else {
-                            $current_target[$field['id']] = is_array($current_target[$field['id']]) ? array_push($current_target[$field['id']], $id) : [$id];
+                            $current_target = is_array($current_target) ? $current_target : [];
+                            $relations      = isset($current_target[$field['id']]) && is_array($current_target[$field['id']]) ? $current_target[$field['id']] : [];
+                            if( ! in_array($id, $relations) ) {
+                                $relations[] = $id;
+                            }
+                            $current_target[$field['id']] = $relations;
                         }
 
                         update_metadata( $this->type, $target_id, $meta_key, $current_target); 
@@ -392,10 +490,16 @@ class Meta {
 
                     $target_id = intval($output[$field['id']]);
 
+                    // The target should be valid and editable by the current user
+                    if( ! $this->is_valid_relation_target($target_id, $field, true) ) {
+                        continue;
+                    }
+
                     if( $this->single ) {
                         $current_target                = $id;
                     } else {
                         $current_target                = get_metadata( $this->type, $target_id, $meta_key, true ); 
+                        $current_target                = is_array($current_target) ? $current_target : [];
                         $current_target[$field['id']]  = $id;   
                     }
 
@@ -422,7 +526,12 @@ class Meta {
 
         // Update our relations based on the current meta values
         $current            = get_metadata( $this->type, $id, $meta_key, true );
-        $currentRelations   = $this->single ? $current : $current[$field['id']];
+
+        if( $this->single ) {
+            $currentRelations = $current;
+        } else {
+            $currentRelations = is_array($current) && isset($current[$field['id']]) ? $current[$field['id']] : '';
+        }
 
         // There should be something to compare against
         if( ! $currentRelations ) {
@@ -441,6 +550,11 @@ class Meta {
                     continue;
                 }
 
+                // The target should be an existing object of the right type
+                if( ! is_numeric($target_id) || ! $this->is_valid_relation_target(intval($target_id), $field) ) {
+                    continue;
+                }
+
                 // The current value at the relational post
                 $current_target = get_metadata( $this->type, $target_id, $meta_key, true ); 
 
@@ -448,7 +562,8 @@ class Meta {
                 if( $this->single ) {
                     $current_target = is_array($current_target) ? array_diff($current_target, [$id]) : [];
                 } else {
-                    $current_target[$field['id']] = is_array($current_target[$field['id']]) ? array_diff($current_target[$field['id']], [$id]) : [];
+                    $current_target = is_array($current_target) ? $current_target : [];
+                    $current_target[$field['id']] = isset($current_target[$field['id']]) && is_array($current_target[$field['id']]) ? array_diff($current_target[$field['id']], [$id]) : [];
                 }
                 
                 update_metadata( $this->type, $target_id, $meta_key, $current_target);
@@ -460,16 +575,82 @@ class Meta {
 
             $target_id = $currentRelations;
 
+            // The target should be an existing object of the right type
+            if( ! is_numeric($target_id) || ! $this->is_valid_relation_target(intval($target_id), $field) ) {
+                return;
+            }
+
             if( $this->single ) {
                 $current_target = isset($field['multiple']) && $field['multiple'] ? [] : ''; 
             } else {
                 $current_target = get_metadata( $this->type, $target_id, $meta_key, true );
+                $current_target = is_array($current_target) ? $current_target : [];
                 $current_target[$field['id']] = isset($field['multiple']) && $field['multiple'] ? [] : ''; 
             }
             
             update_metadata( $this->type, $target_id, $meta_key, $current_target);
 
         }
+
+    }
+
+    /**
+     * Checks if the current user may edit the given object (post, term or user)
+     *
+     * @param   int     $id     The id of the object
+     * @return  bool    True if the object may be edited
+     */
+    private function can_edit_object( $id ): bool {
+
+        switch( $this->type ) {
+            case 'post':
+                return current_user_can( 'edit_post', $id );
+            case 'term':
+                return current_user_can( 'edit_term', $id );
+            case 'user':
+                return current_user_can( 'edit_user', $id );
+        }
+
+        return false;
+
+    }
+
+    /**
+     * Checks if a relational target exists and matches the type and source of the relational field
+     *
+     * @param   int     $target_id      The id of the target object
+     * @param   array   $field          The relational field
+     * @param   bool    $check_editable If the current user should also be able to edit the target
+     * @return  bool    True if the target is valid
+     */
+    private function is_valid_relation_target( int $target_id, array $field, bool $check_editable = false ): bool {
+
+        if( $target_id < 1 ) {
+            return false;
+        }
+
+        switch( $this->type ) {
+            case 'post':
+                if( ! isset($field['source']) || get_post_type($target_id) != $field['source'] ) {
+                    return false;
+                }
+                break;
+            case 'term':
+                $term = get_term($target_id);
+                if( ! isset($field['source']) || ! $term || is_wp_error($term) || $term->taxonomy != $field['source'] ) {
+                    return false;
+                }
+                break;
+            case 'user':
+                if( ! get_userdata($target_id) ) {
+                    return false;
+                }
+                break;
+            default:
+                return false;
+        }
+
+        return $check_editable ? $this->can_edit_object($target_id) : true;
 
     }
     

@@ -26,7 +26,7 @@ class Slider implements Field {
         $min    = isset($field['min']) ? intval($field['min']) : 0;
         $max    = isset($field['max']) ? intval($field['max']) : 10;
         $step   = isset($field['step']) ? floatval($field['step']) : 1;
-        $value  = $field['values'] ? floatval($field['values']) : 0; ?>
+        $value  = ! empty($field['values']) && is_scalar($field['values']) ? floatval($field['values']) : 0; ?>
 
         <input type="range" id="<?php echo $id; ?>" name="<?php echo $name; ?>" min="<?php echo $min; ?>" max="<?php echo $max; ?>" value="<?php echo $value; ?>" step="<?php echo $step; ?>" class="wpcf-slider-input">
         <span class="wpcf-slider-value"><?php echo $value; ?></span>

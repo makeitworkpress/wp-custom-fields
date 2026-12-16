@@ -25,7 +25,7 @@ class Textarea implements Field {
 
         $id     = esc_attr($field['id']);
         $name   = esc_attr($field['name']);
-        $value  = esc_textarea($field['values']); ?>        
+        $value  = isset($field['values']) && is_scalar($field['values']) ? esc_textarea($field['values']) : ''; ?>        
         
             <textarea id="<?php echo $id; ?>" name="<?php echo $name; ?>" rows="<?php echo $rows; ?>" cols="<?php echo $cols; ?>"><?php echo $value; ?></textarea>
 

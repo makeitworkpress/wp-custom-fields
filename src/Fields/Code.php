@@ -22,8 +22,8 @@ class Code implements Field {
         $id         = esc_attr( $field['id'] );
         $name       = esc_attr( $field['name'] );
         $mode       = isset($field['mode']) ? esc_attr($field['mode']) : 'text/html';
-        $settings   = json_encode( wp_enqueue_code_editor( ['type' => $mode] ) );
-        $values     = $field['values'];
+        $settings   = wp_json_encode( wp_enqueue_code_editor( ['type' => $mode] ) );
+        $values     = isset($field['values']) && is_scalar($field['values']) ? (string) $field['values'] : '';
         
         // Only Enqueue if it is not enqueued yet
         if( apply_filters('wp_custom_fields_code_field_js', true) && ! wp_script_is('wp-theme-plugin-editor', 'enqueued') ) {
@@ -32,7 +32,7 @@ class Code implements Field {
         } 
         ?>
         
-            <textarea class="wpcf-code-editor-value" id="<?php echo $id; ?>" name="<?php echo $name; ?>" data-settings='<?php echo $settings; ?>'><?php echo $values; ?></textarea>
+            <textarea class="wpcf-code-editor-value" id="<?php echo $id; ?>" name="<?php echo $name; ?>" data-settings="<?php echo esc_attr($settings); ?>"><?php echo esc_textarea($values); ?></textarea>
 
         <?php 
 

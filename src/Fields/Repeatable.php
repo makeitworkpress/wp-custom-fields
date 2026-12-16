@@ -28,10 +28,14 @@ class Repeatable implements Field {
         $remove             = isset($field['labels']['remove']) ? esc_html($field['labels']['remove']) : $configurations['labels']['remove'];
         $closed             = isset($field['closed']) && $field['closed'] ? ' hidden' : '';
         
+        $field['fields']    = isset($field['fields']) && is_array($field['fields']) ? $field['fields'] : [];
+        $groups             = [];
+        
         // Prepare the array with data
-        if( empty($field['values']) ) {
+        if( empty($field['values']) || ! is_array($field['values']) ) {
+            $field['values'] = [];
             $groups[0] = $field['fields'];
-        } elseif( ! empty($field['values']) ) {
+        } else {
             
             // The values determine our groups
             foreach( $field['values'] as $key => $groupValues ) {
@@ -39,8 +43,12 @@ class Repeatable implements Field {
                 // Link our fields to the values
                 foreach($field['fields'] as $subkey => $subfield) {
 
+                    if( ! isset($subfield['id']) ) {
+                        continue;
+                    }
+
                     $groups[$key][$subfield['id']]           = $subfield;    
-                    $groups[$key][$subfield['id']]['values'] = isset($groupValues[$subfield['id']]) ? $groupValues[$subfield['id']] : '';
+                    $groups[$key][$subfield['id']]['values'] = is_array($groupValues) && isset($groupValues[$subfield['id']]) ? $groupValues[$subfield['id']] : '';
 
                 }
 
@@ -78,15 +86,15 @@ class Repeatable implements Field {
 
                                         // Render each field based upon the values
                                         $subfield['classes']        = isset($subfield['columns']) ? ' wpcf-' . esc_attr($subfield['columns']) : 'wpcf-full';
-                                        $subfield['classes']       .= ' field-' . esc_attr($subfield['type']) . ' field-id-' . $subfield['id'];
+                                        $subfield['classes']       .= ' field-' . esc_attr($subfield['type']) . ' field-id-' . esc_attr($subfield['id']);
                                         $subfield['values']         = isset($subfield['values']) ? $subfield['values'] : '';
                                         $subfield['name']           = $field['name'] . '[' . $key . ']' . '[' . esc_attr($subfield['id']) . ']';
-                                        $subfield['id']             = $field['id'] . '_' . $key  . '_' . esc_attr($subfield['id']);
+                                        $subfield['id']             = $field['id'] . '_' . esc_attr($key)  . '_' . esc_attr($subfield['id']);
                                         $subfield['dependency']     = isset($subfield['dependency']) ? $subfield['dependency'] : [];
 
                                         // Additional classes
                                         if( $subfield['dependency'] ) {
-                                            $subfield['classes']   .= ' wpcf-dependent-field' . Framework::return_dependency_class($subfield['dependency'], [['fields' => $fields]], $field['values'][$key]);   
+                                            $subfield['classes']   .= ' wpcf-dependent-field' . Framework::return_dependency_class($subfield['dependency'], [['fields' => $fields]], isset($field['values'][$key]) && is_array($field['values'][$key]) ? $field['values'][$key] : []);   
                                         }
 
                                         // If our dependency is fullfilled, the active class should be added
@@ -102,7 +110,7 @@ class Repeatable implements Field {
                                                     <h5><?php echo esc_html($subfield['title']); ?></h5>
                                                 <?php } ?>
                                             <?php } ?>
-                                            <div class="wpcf-repeatable-field-input" <?php foreach($subfield['dependency'] as $k => $v) { ?> data-<?php echo $k; ?>="<?php echo $v; ?>" <?php } ?>>
+                                            <div class="wpcf-repeatable-field-input" <?php foreach($subfield['dependency'] as $k => $v) { if( ! is_scalar($v) ) { continue; } ?> data-<?php echo sanitize_key($k); ?>="<?php echo esc_attr($v); ?>" <?php } ?>>
                                                 <?php $class::render($subfield); ?>
                                             </div>
                                             <?php if( isset($subfield['description']) ) {  ?>
@@ -121,8 +129,8 @@ class Repeatable implements Field {
                 </div><!-- .wpcf-repeatable-groups -->           
         
                 <div class="wpcf-repeatable-buttons">
-                    <a href="#" class="button wpcf-repeatable-remove-latest" title="<?php echo $configurations['labels']['remove_title']; ?>"><?php echo $remove; ?></a>
-                    <a href="#" class="button wpcf-repeatable-add button-primary" title="<?php echo $configurations['labels']['add_title']; ?>"><?php echo $add; ?></a>
+                    <a href="#" class="button wpcf-repeatable-remove-latest" title="<?php echo esc_attr($configurations['labels']['remove_title']); ?>"><?php echo $remove; ?></a>
+                    <a href="#" class="button wpcf-repeatable-add button-primary" title="<?php echo esc_attr($configurations['labels']['add_title']); ?>"><?php echo $add; ?></a>
                 </div>
 
             </div><!-- ..wpcf-repeatable-container -->

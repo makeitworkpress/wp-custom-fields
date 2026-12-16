@@ -37,7 +37,7 @@ class Dimension implements Field {
                 <input id="<?php echo $id; ?>" type="number" name="<?php echo $name; ?>[amount]" value="<?php echo $amount; ?>" step="<?php echo $step; ?>" <?php echo $placeholder; ?> />
                 <select name="<?php echo $name; ?>[unit]">
                     <?php foreach( $measurements as $measurement ) { ?>
-                        <option value="<?php echo $measurement; ?>" selected($measurement, $measure)><?php echo $measurement; ?></option>
+                        <option value="<?php echo esc_attr($measurement); ?>" <?php selected($measurement, $measure); ?>><?php echo esc_html($measurement); ?></option>
                     <?php } ?>               
                 </select>
             </div> 

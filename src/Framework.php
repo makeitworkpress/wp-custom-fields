@@ -25,7 +25,7 @@ class Framework extends Base {
     public static $fonts;
     
     // These properties hold all configurations for the custom fields for each frame. A frame is an options screen, anywhere.
-    protected $frames; 
+    protected $frames = []; 
 
     // Contains the frame types
     private $types;    
@@ -68,7 +68,8 @@ class Framework extends Base {
 
         $this->actions = [
             ['after_setup_theme', 'setup', 20],
-            ['admin_enqueue_scripts', 'enqueue']
+            ['admin_enqueue_scripts', 'enqueue'],
+            ['customize_controls_enqueue_scripts', 'enqueue'] // The customizer does not fire admin_enqueue_scripts
         ];
         
         // Setup our styling
@@ -158,18 +159,27 @@ class Framework extends Base {
             }
             
             // Create a new instance for each group
-            foreach( $options_groups as $group ) {
-                $class    = 'MakeitWorkPress\WP_Custom_Fields\\' . ucfirst( $frame );
+            $class = 'MakeitWorkPress\WP_Custom_Fields\\' . ucfirst( $frame );
 
-                if( class_exists($class ) && $group ) {
+            if( ! class_exists($class) ) {
+                continue;
+            }
+
+            foreach( $options_groups as $group ) {
+
+                // Reset the instance for each group, so an invalid group never reports the errors of a previous one
+                $instance = null;
+
+                if( $group ) {
                     $instance = new $class( $group );
                 }
 
                 // If our configurations are not valid, we report back with an error
                 if( isset($instance->validated) && is_wp_error($instance->validated ) ) {
-                    add_action( 'admin_notices', function() use($instance) {
+                    $message = $instance->validated->get_error_message();
+                    add_action( 'admin_notices', function() use($message) {
                         echo '<div class="error notice">';
-                        echo '  <p>' . sprintf( __('Error in WP Custom Fields: %s', 'wpcf'), $instance->validated->get_error_message() ) . '</p>';
+                        echo '  <p>' . esc_html( sprintf( __('Error in WP Custom Fields: %s', 'wpcf'), $message ) ) . '</p>';
                         echo '</div>';
                     });
                 }
@@ -180,13 +190,13 @@ class Framework extends Base {
     }     
     
     /**
-     * Enqueues our scripts and styles
+     * Registers our scripts on every admin screen and loads our styles only on screens where the framework is used.
+     * Scripts are enqueued by the frames and fields themselves, when they are rendered.
      */
     final public function enqueue(): void {
 
-        // Enqueue Styles
-        foreach( $this->styles as $style ) {
-            wp_enqueue_style( $style['handle'], $style['src'], $style['deps'], $style['ver'], $style['media'] );     
+        if( $this->is_framework_screen() ) {
+            $this->enqueue_styles();
         }
         
         // Enqueue Scripts
@@ -205,6 +215,108 @@ class Framework extends Base {
     }
                 
     /**
+     * Enqueues the registered styles of the framework.
+     * Is also executed when a frame is rendered, so frames that are rendered on custom screens are styled as well.
+     */
+    public function enqueue_styles(): void {
+        foreach( $this->styles as $style ) {
+
+            if( wp_style_is($style['handle']) ) {
+                continue;
+            }
+
+            /**
+             * Styles are only registered when they are needed, so our handles are never claimed on screens without the framework.
+             * Styles without a source, such as wp-color-picker, are core styles that are already registered.
+             */
+            if( $style['src'] && ! wp_style_is($style['handle'], 'registered') ) {
+                wp_register_style( $style['handle'], $style['src'], $style['deps'], $style['ver'], $style['media'] );
+            }
+
+            wp_enqueue_style( $style['handle'] );
+
+        }
+    }
+
+    /**
+     * Determines if the current admin screen displays any of the configured frames:
+     * an option page, a screen with a post, term or user metabox, or the customizer (if customizer fields are configured).
+     * The result can be adjusted with the wp_custom_fields_load_assets filter, for example to load the assets on custom screens.
+     *
+     * @return bool True if the framework is used on the current screen
+     */
+    public function is_framework_screen(): bool {
+
+        $screen = function_exists('get_current_screen') ? get_current_screen() : null;
+        $frames = is_array($this->frames) ? $this->frames : [];
+        $load   = false;
+
+        // The customizer
+        if( doing_action('customize_controls_enqueue_scripts') ) {
+            $load = ! empty($frames['customizer']);
+        } else {
+
+            // Option pages, which are identified by the page parameter
+            $page = isset($_GET['page']) && is_string($_GET['page']) ? wp_unslash($_GET['page']) : '';
+
+            if( $page && ! empty($frames['options']) && is_array($frames['options']) ) {
+                foreach( $frames['options'] as $option_page ) {
+                    if( isset($option_page['id']) && $option_page['id'] === $page ) {
+                        $load = true;
+                        break;
+                    }
+                }
+            }
+
+            // Metaboxes
+            if( ! $load && $screen && ! empty($frames['meta']) && is_array($frames['meta']) ) {
+                foreach( $frames['meta'] as $meta_box ) {
+                    if( is_array($meta_box) && $this->screen_has_meta_box($screen, $meta_box) ) {
+                        $load = true;
+                        break;
+                    }
+                }
+            }
+
+        }
+
+        return (bool) apply_filters( 'wp_custom_fields_load_assets', $load, $screen );
+
+    }
+
+    /**
+     * Checks if a metabox is displayed on a given admin screen
+     *
+     * @param   object  $screen     The current screen (WP_Screen)
+     * @param   array   $meta_box   The metabox configurations
+     * @return  bool    True if the metabox is displayed on the screen
+     */
+    private function screen_has_meta_box( $screen, array $meta_box ): bool {
+
+        $type = isset($meta_box['type']) ? $meta_box['type'] : 'post';
+        $base = isset($screen->base) ? $screen->base : '';
+
+        switch( $type ) {
+            case 'post':
+                // Metaboxes without a screen are displayed on every post edit screen
+                if( empty($meta_box['screen']) ) {
+                    return $base === 'post';
+                }
+
+                $screens = is_object($meta_box['screen']) ? [] : (array) $meta_box['screen'];
+
+                return ( $base === 'post' && isset($screen->post_type) && in_array($screen->post_type, $screens, true) ) || ( isset($screen->id) && in_array($screen->id, $screens, true) );
+            case 'term':
+                return $base === 'term' && isset($meta_box['taxonomy'], $screen->taxonomy) && $screen->taxonomy === $meta_box['taxonomy'];
+            case 'user':
+                return in_array($base, ['profile', 'user-edit'], true);
+        }
+
+        return false;
+
+    }
+
+    /**
      * Retrieves certain configurations
      *
      * @param string $type The kind of configurations to get
@@ -212,8 +324,8 @@ class Framework extends Base {
      */
     public function get( string $type ): array {
         if( $type == 'all' ) {
-            return $this->frames;
-        } elseif( isset($this->frames[$type]) ) {
+            return is_array($this->frames) ? $this->frames : [];
+        } elseif( isset($this->frames[$type]) && is_array($this->frames[$type]) ) {
             return $this->frames[$type];
         } else {
             return [];
@@ -312,8 +424,11 @@ class Framework extends Base {
 
         // Let's find the field we're looking for
         foreach( $sections as $section ) {
+            if( ! isset($section['fields']) || ! is_array($section['fields']) ) {
+                continue;
+            }
             foreach( $section['fields'] as $field ) {
-                if( $field['id'] == $dependency['source'] ) {
+                if( isset($field['id']) && $field['id'] == $dependency['source'] ) {
                     $source_field = $field;
                     break;
                 }
@@ -325,7 +440,7 @@ class Framework extends Base {
             return $class;
         }
 
-        $value = maybe_unserialize($values[$source_field['id']]);
+        $value = self::maybe_unserialize($values[$source_field['id']]);
 
         // Retrieve our equation
         if( $dependency['equation'] == '=' ) {
@@ -339,6 +454,30 @@ class Framework extends Base {
         }
 
         return $class;
+
+    }
+
+    /**
+     * Safely unserializes a stored value. Contrary to WordPress' maybe_unserialize, objects are never instantiated,
+     * which prevents PHP object injection through (user supplied) serialized strings. Arrays and scalars are returned as is.
+     *
+     * @param   mixed $value The value that may be serialized
+     * @return  mixed The unserialized value, or the original value if it is not serialized
+     */
+    public static function maybe_unserialize( $value ) {
+
+        if( ! is_string($value) || ! is_serialized($value) ) {
+            return $value;
+        }
+
+        $unserialized = @unserialize( trim($value), ['allowed_classes' => false] );
+
+        // Unserializing failed, so we return the original value - just like maybe_unserialize does
+        if( $unserialized === false && $value !== 'b:0;' ) {
+            return $value;
+        }
+
+        return $unserialized;
 
     }
        

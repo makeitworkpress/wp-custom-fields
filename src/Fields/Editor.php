@@ -20,8 +20,10 @@ class Editor implements Field {
      */     
     public static function render( array $field = [] ): void {
 
+        $settings = [];
+
         // Implements the settings for the wp_editor as defined in the codex
-        if( isset($field['settings']) ) {
+        if( isset($field['settings']) && is_array($field['settings']) ) {
             foreach( $field['settings'] as $key => $setting ) {
                 // The keys should be in the supported format
                 if( ! in_array($key, ['wpautop', 'media_buttons', 'textarea_rows', 'tabindex', 'editor_css', 'editor_class', 'editor_height', 'teeny', 'dfw', 'tinymce', 'quicktags', 'drag_drop_upload']) ) {
@@ -32,7 +34,10 @@ class Editor implements Field {
             }
         }
         
-        wp_editor($field['values'], $field['id']);
+        // The textarea name matches the field name, so editors also save within repeatable fields
+        $settings['textarea_name'] = isset($field['name']) && $field['name'] ? $field['name'] : $field['id'];
+        
+        wp_editor( isset($field['values']) && is_scalar($field['values']) ? (string) $field['values'] : '', $field['id'], $settings );
         
     }
 

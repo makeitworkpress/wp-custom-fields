@@ -6,7 +6,7 @@
 
 <?php if( $frame->type == 'options' ) { ?>
     <div class="wrap">
-        <form method="POST" action="<?php echo $frame->option_props['action']; ?>" enctype="multipart/form-data"> 
+        <form method="POST" action="<?php echo esc_url($frame->option_props['action']); ?>" enctype="multipart/form-data"> 
 <?php } ?>
 
 <div class="wpcf-framework <?php if( $frame->type == 'options' ) { ?>wpcf-options-page <?php } echo $frame->class; ?>" id="<?php echo $frame->id; ?>">
@@ -101,7 +101,7 @@
                                         <?php } ?>
 
                                         <?php if( $field['form'] ) { ?>
-                                            <div class="wpcf-field-input" <?php foreach($field['dependency'] as $k => $v) { ?> data-<?php echo $k; ?>="<?php echo $v; ?>" <?php } ?>>
+                                            <div class="wpcf-field-input" <?php foreach($field['dependency'] as $k => $v) { if( ! is_scalar($v) ) { continue; } ?> data-<?php echo sanitize_key($k); ?>="<?php echo esc_attr($v); ?>" <?php } ?>>
                                                 <?php echo $field['form']; ?>
                                             </div>
                                         <?php } ?>
@@ -145,11 +145,7 @@
                 echo $frame->settings_fields; 
             ?>
             
-            <input type="hidden" name="wp_custom_fields_section_<?php echo $frame->id; ?>" id="wp_custom_fields_section_<?php echo $frame->id; ?>" value="<?php echo $frame->current_section; ?>" />
-
-            <?php if( $frame->type == 'options' ) { ?>
-
-            <?php } ?>
+            <input type="hidden" name="wp_custom_fields_section_<?php echo $frame->id; ?>" id="wp_custom_fields_section_<?php echo $frame->id; ?>" value="<?php echo esc_attr($frame->current_section); ?>" />
 
 <?php if( $frame->type == 'options' ) { ?>
         </form>

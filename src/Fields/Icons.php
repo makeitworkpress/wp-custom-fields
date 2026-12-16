@@ -22,7 +22,7 @@ class Icons implements Field {
     public static function render( array $field = [] ): void {
         
         $configurations = self::configurations();
-        $exclude        = isset($field['exclude']) ? $field['exclude'] : [];
+        $exclude        = isset($field['exclude']) ? (array) $field['exclude'] : [];
         $iconsets       = $configurations['properties']['icons'];
         $search         = isset($field['search']) ? esc_attr($field['search']) : $configurations['labels']['search'];
         $type           = isset($field['multiple']) && $field['multiple'] == true ? 'checkbox' : 'radio'; ?>
@@ -43,6 +43,8 @@ class Icons implements Field {
                         <?php 
                             foreach( $icons as $icon => $label ) {
 
+                                $display_icon = '';
+
                                 if( $set == 'dashicons' ) {
                                     $display_icon = '<i class="dashicons dashicons-before ' . esc_attr($icon) . '"></i>';
                                 } elseif( $set == 'font-awesome-regular' ) {
@@ -60,15 +62,15 @@ class Icons implements Field {
                                 $name           = $type == 'checkbox' ? esc_attr($field['name'] . '[' . $icon . ']') : esc_attr($field['name']);
                                 
                                 // Get the values for a set
-                                if( $type == 'checkbox' && is_array($field['values']) ) {
+                                if( $type == 'checkbox' && isset($field['values']) && is_array($field['values']) ) {
                                     $selected = in_array($icon, $field['values']) ? ' checked="checked" ' : '';
                                 } else {
-                                    $selected = $icon == $field['values'] ? ' checked="checked" ' : '';
+                                    $selected = isset($field['values']) && is_scalar($field['values']) && $icon == $field['values'] ? ' checked="checked" ' : '';
                                 }
 
                         ?>
-                            <li data-icon="<?php echo $icon; ?>">
-                                <input type="<?php echo $type; ?>" name="<?php echo $name; ?>" id="<?php echo $id; ?>" value="<?php echo $icon; ?>" <?php echo $selected; ?> />               
+                            <li data-icon="<?php echo esc_attr($icon); ?>">
+                                <input type="<?php echo $type; ?>" name="<?php echo $name; ?>" id="<?php echo $id; ?>" value="<?php echo esc_attr($icon); ?>" <?php echo $selected; ?> />               
                                 <label for="<?php echo $id; ?>"><?php echo $display_icon; ?></label>
                             </li>                  
                         <?php } ?>

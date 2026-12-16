@@ -66,7 +66,7 @@ class Customizer {
         }
     
         // Prohibited names
-        if( in_array($group['id'], ['widget_', 'sidebars_widgets', 'nav_menu', 'nav_menu_item']) ) {
+        if( isset($group['id']) && in_array($group['id'], ['widget_', 'sidebars_widgets', 'nav_menu', 'nav_menu_item']) ) {
             $this->validated = new WP_Error( 'wrong', __( 'It is forbidden to use widget_, sidebars_widget, nav_menu or nav_menu_item for customizer ids.', 'wpcf' ) );
         }
 
@@ -83,7 +83,9 @@ class Customizer {
      */
     protected function register_hooks(): void {
         add_action( 'customize_register', [$this, 'add_settings'] );
+        add_action( 'customize_save_after', [$this, 'save_defaults'], 10 ); // Before the styling is generated (priority 20)
         add_action( 'admin_enqueue_scripts', [$this, 'enqueue'] );             
+        add_action( 'customize_controls_enqueue_scripts', [$this, 'enqueue'] ); // The customizer does not fire admin_enqueue_scripts
     }
     
     /**
@@ -100,6 +102,39 @@ class Customizer {
             wp_enqueue_script('wp-custom-fields-js');
         }
         
+    }
+    
+    /**
+     * Saves the default values of fields after the customizer is saved.
+     * The customizer only saves settings that have been changed, so untouched fields would never store their default value.
+     * Only defaults of fields without a saved value are added. Saved values are never overwritten.
+     */
+    public function save_defaults(): void {
+
+        if( ! isset($this->panel['id']) || ! current_user_can('customize') || ! self::should_save_defaults($this->panel, 'customizer') ) {
+            return;
+        }
+
+        $defaults = self::get_default_values( $this->panel );
+
+        if( ! $defaults ) {
+            return;
+        }
+
+        $is_option  = isset($this->panel['option']) && $this->panel['option'] === 'option';
+        $current    = $is_option ? get_option( $this->panel['id'], null ) : get_theme_mod( $this->panel['id'], null );
+        $values     = $current === null ? $defaults : self::merge_default_values( $current, $defaults );
+
+        if( $values === false ) {
+            return;
+        }
+
+        if( $is_option ) {
+            update_option( $this->panel['id'], $values );
+        } else {
+            set_theme_mod( $this->panel['id'], $values );
+        }
+
     }
     
     /**

@@ -1,13 +1,22 @@
 {
     "name": "wp-custom-fields",
     "version": "1.0.0",
+    "private": true,
+    "type": "module",
     "author": "Make it WorkPress",
     "description": "The package for the WP Custom Fields Framework",
+    "engines": {
+        "node": ">=20"
+    },
     "devDependencies": {
-        "@esbuild-plugins/node-resolve": "^0.2.2",
-        "esbuild": "^0.25.0"
+        "esbuild": "^0.28.2",
+        "less": "^4.9.1",
+        "typescript": "^7.0.2"
     },
     "scripts": {
-        "bundle": "node esbuild.config.js"
+        "build": "node build.mjs",
+        "dev": "node build.mjs --watch",
+        "bundle": "node build.mjs --watch",
+        "typecheck": "tsc -p tsconfig.json"
     }
 }

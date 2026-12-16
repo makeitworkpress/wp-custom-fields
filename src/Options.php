@@ -93,6 +93,7 @@ class Options {
         if( isset($this->option_page['context']) && $this->option_page['context'] == 'network' ) {
             $this->option_page['action'] = isset($this->option_page['action']) ? $this->option_page['action'] : 'edit.php?action=wpcf_update';
             add_action( 'network_admin_menu', [$this, 'add_page'] );
+            add_action( 'network_admin_menu', [$this, 'save_defaults'] );
             add_action( 'network_admin_edit_wpcf_update', [$this, 'save_network'] );
         } else {
             add_action( 'admin_init', [$this, 'add_settings'] );
@@ -159,13 +160,24 @@ class Options {
         // Register the setting so it can be retrieved under a single option name. Sanitization is done on field level and executed by the sanitize method.
         register_setting( $this->option_page['id'] . '_group', $this->option_page['id'], ['sanitize_callback' => [$this, 'sanitize']] );
 
+        // Saves the default values of fields, so they are also available before the option page is saved for the first time
+        $this->save_defaults();
+
+        if( ! isset($this->option_page['sections']) || ! is_array($this->option_page['sections']) ) {
+            return;
+        }
+
         foreach( $this->option_page['sections'] as $section ) {
 
             if( ! isset($section['id']) || empty($section['id']) )
                 continue;                
 
             // Add the settings sections. We use a custom function for displaying the sections
-            add_settings_section( $section['id'], $section['title'], [$this, 'renderSection'], $this->option_page['id'] );
+            add_settings_section( $section['id'], isset($section['title']) ? $section['title'] : '', [$this, 'renderSection'], $this->option_page['id'] );
+
+            if( ! isset($section['fields']) || ! is_array($section['fields']) ) {
+                continue;
+            }
 
             // Add the settings per field
             foreach($section['fields'] as $field) {
@@ -191,13 +203,13 @@ class Options {
 
         // Again, check the access for users
         if( ! current_user_can( 'manage_options' ) ) {
-            wp_die( __( 'Sorry, you are not allowed to access this page.', 'wpcf' ), 403 );
+            wp_die( esc_html__( 'Sorry, you are not allowed to access this page.', 'wpcf' ), 403 );
             return;
         }
 
         // Limiting access for network pages
         if ( isset($this->option_page['context']) && $this->option_page['context'] == 'network' && ! current_user_can( 'manage_network_options' ) ) {
-            wp_die( __( 'Sorry, you are not allowed to access this page.', 'wpcf' ), 403 );
+            wp_die( esc_html__( 'Sorry, you are not allowed to access this page.', 'wpcf' ), 403 );
             return;
         }        
                         
@@ -205,7 +217,7 @@ class Options {
         $values                         = isset($this->option_page['context']) && $this->option_page['context'] == 'network' ? get_site_option( $page_ID ) : get_option( $page_ID );
         
         $frame                          = new Frame( $this->option_page, $values );
-        $frame->option_props['action']  = isset($this->option_page['action']) ? esc_attr( $this->option_page['action'] ) : 'options.php';
+        $frame->option_props['action']  = isset($this->option_page['action']) ? $this->option_page['action'] : 'options.php';
         $frame->type                    = 'options';
 
         // Network pages handle errors differently
@@ -217,7 +229,7 @@ class Options {
 
         // Errors - they are already implemented automatically at option screens.
         $screen                 = get_current_screen();
-        if( $screen->parent_base != 'options-general' ) {
+        if( ! $screen || $screen->parent_base != 'options-general' ) {
             ob_start();
             settings_errors( $page_ID ); 
             $frame->option_props['errors'] = ob_get_clean();
@@ -277,12 +289,17 @@ class Options {
      */
     public function save_network() {
 
+        // All network option pages share the same action, so only handle the request that is meant for this page
+        if( ! $this->is_submitted() ) {
+            return;
+        }
+
         // Checks the security nonce
         check_admin_referer( $this->option_page['id'] . '_group-options');
 
         // Checks if the user has the correct capabilities
         if( ! current_user_can( 'manage_network_options' ) ) {
-            wp_die( __( 'Sorry, you are not allowed to save data.' ), 403 );
+            wp_die( esc_html__( 'Sorry, you are not allowed to save data.', 'wpcf' ), 403 );
             return;
         }
 
@@ -303,7 +320,7 @@ class Options {
 
         // Redirects back to the given page
         $page = 'admin.php';
-        wp_redirect( add_query_arg( 'wpcf-action', $action, network_admin_url( $page . '?page=' . $this->option_page['id'] ) ) );
+        wp_safe_redirect( add_query_arg( 'wpcf-action', $action, network_admin_url( $page . '?page=' . rawurlencode($this->option_page['id']) ) ) );
         
         // Exits
         exit();        
@@ -312,15 +329,78 @@ class Options {
     
     /**
      * Function for sanitizing the saved data. Hooks upon sanitizing the option directly.
+     * The submitted option page is formatted from the $_POST data. If the option is updated programmatically (with update_option),
+     * the given value is returned untouched, as it is not related to a submitted form.
+     *
+     * @param   mixed $value The value as passed by the sanitize_option filter
+     * @return  mixed The sanitized value
      */
-    public function sanitize() {
+    public function sanitize( $value = null ) {
 
-        // wp_die( var_dump($_POST) );
+        if( ! $this->is_submitted() ) {
+            return $value;
+        }
         
-        $value = $this->format( $this->option_page, $_POST, 'options' );
-        
-        return $value;
+        return $this->format( $this->option_page, $_POST, 'options' );
 
+    }
+
+    /**
+     * Saves the default values of fields to the database.
+     * If the option does not exist yet, it is created with the default values. If it exists, only the defaults of fields
+     * without a saved value (such as fields that are added later on) are added. Saved values are never overwritten.
+     */
+    public function save_defaults(): void {
+
+        // Never interfere with a submitted option page, as the submitted values are saved
+        if( ! isset($this->option_page['id']) || $this->is_submitted() || ! self::should_save_defaults($this->option_page, 'options') ) {
+            return;
+        }
+
+        $defaults = self::get_default_values( $this->option_page );
+
+        if( ! $defaults ) {
+            return;
+        }
+
+        $id         = $this->option_page['id'];
+        $network    = isset($this->option_page['context']) && $this->option_page['context'] == 'network';
+        $current    = $network ? get_site_option( $id, null ) : get_option( $id, null );
+
+        // The option does not exist yet
+        if( $current === null ) {
+
+            if( $network ) {
+                add_site_option( $id, $defaults );
+                return;
+            }
+
+            add_option( $id, $defaults );
+
+            // Adding an option does not trigger the updated_option hook, so we generate the styling for our default values manually
+            Styling::instance()->save_fields( $id, 'updated_option' );
+            return;
+
+        }
+
+        $values = self::merge_default_values( $current, $defaults );
+
+        if( $values === false ) {
+            return;
+        }
+
+        // The styling is updated through the updated_option hook
+        $network ? update_site_option( $id, $values ) : update_option( $id, $values );
+
+    }
+
+    /**
+     * Checks if the current request submits this specific option page
+     *
+     * @return bool
+     */
+    private function is_submitted(): bool {
+        return isset($_POST['option_page']) && is_string($_POST['option_page']) && wp_unslash($_POST['option_page']) === $this->option_page['id'] . '_group';
     }
     
     /**

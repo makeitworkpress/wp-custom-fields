@@ -32,10 +32,11 @@ class Media implements Field {
         $type       = isset($field['subtype']) ? esc_attr($field['subtype']) : 'image';
         $multiple   = isset($field['multiple']) ? esc_attr($field['multiple']) : true;
         $url        = isset($field['url']) && $field['url'] ? true : false;
-        $media      = ! empty($field['values']) ? explode(',', rtrim($field['values'], ',')) : []; 
-        $value      = esc_attr($field['values']);?>
+        $values     = isset($field['values']) && is_scalar($field['values']) ? (string) $field['values'] : '';
+        $media      = $values !== '' ? explode(',', rtrim($values, ',')) : []; 
+        $value      = esc_attr($values);?>
 
-            <div class="wpcf-upload-wrapper" data-type="<?php echo $type; ?>'" data-button="<?php echo $button; ?>" data-title="<?php echo $title; ?>" data-multiple="<?php echo $multiple; ?>" data-url="<?php echo $url; ?>">
+            <div class="wpcf-upload-wrapper" data-type="<?php echo $type; ?>" data-button="<?php echo $button; ?>" data-title="<?php echo $title; ?>" data-multiple="<?php echo $multiple; ?>" data-url="<?php echo $url; ?>">
             
                 
                 <div class="wpcf-media">
@@ -46,7 +47,7 @@ class Media implements Field {
                                 continue; 
                             }                    
                     ?>
-                        <div class="wpcf-single-media type-<?php echo $type; ?>" data-id="<?php echo $medium; ?>">
+                        <div class="wpcf-single-media type-<?php echo $type; ?>" data-id="<?php echo esc_attr($medium); ?>">
                             <?php if( $type == 'video' ) { ?>
                                 <?php echo wp_video_shortcode( ['src' => wp_get_attachment_url($medium)] ); ?>
                             <?php } elseif( $type == 'audio' ) { ?>
