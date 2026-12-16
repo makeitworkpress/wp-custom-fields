@@ -40,7 +40,7 @@ build.mjs             Build script (esbuild + less)
 - `Framework::instance( $params )`
 - `->get( $type )`, `->add( $type, $values )`, `->edit( ... )`
 - `Framework::$icons`, `Framework::$fonts`
-- `Framework::return_dependency_class()`
+- `Framework::return_dependency_class()`, `->enqueue()`, `->enqueue_styles()`, `->is_framework_screen()`
 - `Styling::instance()`, `->save_fields( $key, $hook )`
 - The `Validate` trait methods: `format()`, `add_error_message()`, `add_network_error_message()`, `sanitize_customizer_field()`, `validate_configurations()`, `get_default_values()`, `should_save_defaults()`, `merge_default_values()`
 - `save_defaults()` on `Options`, `Meta` and `Customizer`
@@ -57,6 +57,7 @@ build.mjs             Build script (esbuild + less)
 - `wp_custom_fields_select_field_js`, `wp_custom_fields_code_field_js`, `wp_custom_fields_datepicker_field_js`, `wp_custom_fields_location_field_js`
 - `wp_custom_fields_displayed_icon`
 - `wp_custom_fields_save_defaults` (`$save, $frame, $type`)
+- `wp_custom_fields_load_assets` (`$load, $screen`)
 
 ### Actions
 - `wcf_before_field`, `wcf_after_field`
@@ -70,7 +71,8 @@ build.mjs             Build script (esbuild + less)
 - `google-maps-js`, `flatpicker-js`, `flatpicker-i18n-nl`, `select2-js`
 
 ### Style handles
-- `wpc-material-css`, `wpc-font-awesome-css`, `wp-color-picker`, `wpc-flatpicker-css`, `wpc-select2-css`, `wpc-css`
+- `wpcf-css` (main stylesheet), `wpcf-material-css`, `wpcf-font-awesome-css`, `wpcf-flatpicker-css`, `wpcf-select2-css`, and the core `wp-color-picker`
+- These were prefixed `wpc-` before, the prefix of WP Components, and `wpc-css` clashed with the WP Components stylesheet. Always use the `wpcf-` prefix for handles in this library.
 - `wp-custom-fields-fonts` (front-end)
 
 ### Built files
@@ -104,6 +106,14 @@ Stored value formats must stay the same. Two examples:
 - **Field configuration keys:** `id`, `type`, `title`, `description`, `default`, `columns`, `class`, `dependency`, `selector`, `labels`, `options`, `multiple`, `subtype`, `relational`, `object`, `source`, etc.
 - **CSS classes:** classes prefixed with `wpcf-` that are used by themes, the JS or the LESS.
 - **Text domain:** the code uses `wpcf`.
+
+## Admin assets
+
+`Framework::enqueue()` runs on `admin_enqueue_scripts` and `customize_controls_enqueue_scripts`. The customizer never fires `admin_enqueue_scripts`.
+- **Scripts** are registered on every admin screen and enqueued by frames and fields when they render.
+- **Styles** are registered and enqueued only when `is_framework_screen()` is true, or when a `Frame` is constructed.
+- **Keep registration lazy.** Registering handles only where they are used avoids claiming them on screens where other plugins or themes might register the same handle. WordPress ignores a second registration of a handle, so the first registration wins.
+- **New screen types:** when you add a new kind of frame, extend `is_framework_screen()`.
 
 ## Default values
 

@@ -85,6 +85,7 @@ class Customizer {
         add_action( 'customize_register', [$this, 'add_settings'] );
         add_action( 'customize_save_after', [$this, 'save_defaults'], 10 ); // Before the styling is generated (priority 20)
         add_action( 'admin_enqueue_scripts', [$this, 'enqueue'] );             
+        add_action( 'customize_controls_enqueue_scripts', [$this, 'enqueue'] ); // The customizer does not fire admin_enqueue_scripts
     }
     
     /**

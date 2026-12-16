@@ -127,7 +127,8 @@ class Frame {
             'setting_fields'        => ''
         ];
 
-        // Include our scripts and media
+        // Include our styles (if not yet enqueued, such as for frames on custom screens), scripts and media
+        Framework::instance()->enqueue_styles();
         wp_enqueue_media();  
 
         if( ! wp_script_is('alpha-color-picker') ) {

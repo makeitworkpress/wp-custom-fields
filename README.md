@@ -38,6 +38,26 @@ add_filter( 'wp_custom_fields_save_defaults', function( $save, $frame, $type ) {
 }, 10, 3 );
 ```
 
+## Admin assets
+The framework's styles are only loaded on screens where it is used:
+* option pages
+* post edit screens of the post types in a metabox `screen`
+* term edit screens of a metabox `taxonomy`
+* user profile screens
+* the customizer, when customizer fields are configured
+
+The style handles use the `wpcf-` prefix: `wpcf-css`, `wpcf-material-css`, `wpcf-font-awesome-css`, `wpcf-flatpicker-css` and `wpcf-select2-css`. They were prefixed `wpc-` before, and `wpc-css` clashed with the WP Components stylesheet. If your theme dequeues one of the old `wpc-` handles, use the new `wpcf-` name instead.
+
+Scripts are registered on every admin screen, but they are only enqueued when a frame or field is rendered. A frame rendered on any other screen enqueues the styles itself.
+
+To load the assets on additional screens, use the `wp_custom_fields_load_assets` filter:
+
+```php
+add_filter( 'wp_custom_fields_load_assets', function( $load, $screen ) {
+    return $load || ( $screen && $screen->id === 'my-custom-screen' );
+}, 10, 2 );
+```
+
 ## Security
 WP Custom Fields escapes all output and sanitizes all saved values per field type. It also checks capabilities for the specific post, term or user that is being saved, and nonces for every form. Some behaviour worth knowing:
 
