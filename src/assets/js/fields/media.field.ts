@@ -61,6 +61,9 @@ export const MediaField = (framework: HTMLElement) => {
                 multiple: multiple
             });
 
+            // WordPress keeps the previous selection when a frame is reopened, which would add earlier (or removed) media again
+            frame.on('open', () => frame.state().get('selection').reset());
+
             frame.on('select', () => {
                 const attachments = frame.state().get('selection').toJSON();
                 const attachmentIds = multiple ? parseIds(valueInput.value) : [];
@@ -93,9 +96,10 @@ export const MediaField = (framework: HTMLElement) => {
         });
 
         uploadWrapper.addEventListener('click', (event: Event) => {
-            const target = event.target as HTMLElement;
+            // The click usually lands on the icon within the remove link, so look for the closest link
+            const target = (event.target as HTMLElement).closest('.wpcf-upload-remove');
 
-            if (! target.classList.contains('wpcf-upload-remove') || target.parentElement?.classList.contains('wpcf-upload-remove') ) {
+            if (! target) {
                 return;
             }
 
