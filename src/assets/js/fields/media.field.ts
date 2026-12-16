@@ -21,6 +21,50 @@ const formatIds = (ids: string[]): string => {
 
 const parseIds = (value: string): string[] => value.split(',').map((id) => id.trim()).filter((id) => id !== '');
 
+/**
+ * Opens a media frame, while keeping the scroll position of the page.
+ * 
+ * WordPress locks scrolling by hiding the overflow of the body, which has a height of 100%. If anything else has set 
+ * an overflow on the html element, the page collapses to the height of the window and jumps to the top. 
+ * In that case, the html element is locked instead. Nothing is altered if the page doesn't move.
+ */
+const openFrame = (frame: any) => {
+    const { scrollX, scrollY } = window;
+    const root = document.documentElement;
+    const body = document.body;
+    const overflows = [root.style.overflow, body.style.overflow];
+    let closed = false;
+
+    const hasMoved = () => Math.abs(window.scrollY - scrollY) > 1;
+    const restore = () => window.scrollTo({ left: scrollX, top: scrollY, behavior: 'instant' });
+    const keepPosition = () => {
+        if (closed || ! hasMoved()) {
+            return;
+        }
+
+        restore();
+
+        if (hasMoved()) {
+            root.style.overflow = 'hidden';
+            body.style.overflow = 'visible';
+            restore();
+        }
+    };
+
+    frame.once('close', () => {
+        closed = true;
+        [root.style.overflow, body.style.overflow] = overflows;
+
+        if (hasMoved()) {
+            restore();
+        }
+    });
+
+    frame.open();
+    keepPosition();
+    requestAnimationFrame(keepPosition);
+};
+
 export const MediaField = (framework: HTMLElement) => {
       
     const uploadWrappers = framework.querySelectorAll('.wpcf-upload-wrapper') as NodeListOf<HTMLElement>;
@@ -46,7 +90,7 @@ export const MediaField = (framework: HTMLElement) => {
             e.preventDefault();
 
             if (frame) {
-                frame.open();
+                openFrame(frame);
                 return;
             }
 
@@ -92,7 +136,7 @@ export const MediaField = (framework: HTMLElement) => {
                 valueInput.value = formatIds(attachmentIds);
             });
 
-            frame.open();
+            openFrame(frame);
         });
 
         uploadWrapper.addEventListener('click', (event: Event) => {
