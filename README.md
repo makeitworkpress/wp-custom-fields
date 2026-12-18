@@ -38,6 +38,19 @@ add_filter( 'wp_custom_fields_save_defaults', function( $save, $frame, $type ) {
 }, 10, 3 );
 ```
 
+## Option page buttons
+Option pages have a save button, a restore button (which restores the default values of the current section) and a reset button (which resets all settings). Restoring and resetting ask for a confirmation first, and pressing enter in a field always saves the settings. The texts can be changed in the `labels` of the option page configuration:
+
+```php
+'labels' => [
+    'save'            => __('Save Settings', 'textdomain'),
+    'restore'         => __('Restore Section', 'textdomain'),
+    'restore_confirm' => __('Restore the default settings of this section?', 'textdomain'),
+    'reset'           => __('Reset All Settings', 'textdomain'),
+    'reset_confirm'   => __('Reset all settings to their defaults?', 'textdomain'),
+],
+```
+
 ## Admin assets
 The framework's styles are only loaded on screens where it is used:
 * option pages

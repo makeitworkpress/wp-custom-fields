@@ -119,6 +119,7 @@ class Frame {
         $this->option_props             = [
             'action'                => 'options.php',
             'errors'                => '',
+            'default_button'        => '',
             'reset_button'          => '',
             'restore_button'        => '',
             'restore_button_bottom' => '',

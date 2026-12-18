@@ -96,7 +96,7 @@ Stored value formats must stay the same. Two examples:
 
 ### Form and request names
 - Hidden input `wp_custom_fields_section_{id}`
-- Buttons `{id}_save`, `{id}_restore`, `{id}_reset`
+- Buttons `{id}_save`, `{id}_restore`, `{id}_reset`. A hidden `{id}_save` button (`default_button`) is the first submit button of the form, so pressing enter saves instead of restoring. Restore and reset buttons have a `data-wpcf-confirm` text, confirmed in `options.layout.ts`.
 - Import fields `import_value` / `import_submit`
 - Metabox nonce `wp-custom-fields-metaboxes-{id}`, posted as `wp-custom-fields-metaboxes-nonce-{id}`
 - Settings group `{id}_group`
