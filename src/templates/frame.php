@@ -7,6 +7,7 @@
 <?php if( $frame->type == 'options' ) { ?>
     <div class="wrap">
         <form method="POST" action="<?php echo esc_url($frame->option_props['action']); ?>" enctype="multipart/form-data"> 
+            <?php echo $frame->option_props['default_button']; ?>
 <?php } ?>
 
 <div class="wpcf-framework <?php if( $frame->type == 'options' ) { ?>wpcf-options-page <?php } echo $frame->class; ?>" id="<?php echo $frame->id; ?>">

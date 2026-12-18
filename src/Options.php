@@ -254,20 +254,32 @@ class Options {
         $frame->option_props['save_button_bottom']      = ob_get_clean();
 
 
+        /**
+         * Pressing enter in a field submits the form with its first submit button, which would be the restore button.
+         * This hidden save button comes first in the form, so enter always saves the settings.
+         */
+        $frame->option_props['default_button'] = '<button type="submit" class="wpcf-default-submit" name="' . esc_attr($page_ID . '_save') . '" value="1" tabindex="-1" aria-hidden="true">' . esc_html($labels['save']) . '</button>';
+
+        // Restoring and resetting can't be undone, so these need to be confirmed
+        $confirm = [
+            'restore'   => isset($this->option_page['labels']['restore_confirm']) ? $this->option_page['labels']['restore_confirm'] : __( 'Are you sure you want to restore the default settings of this section? Your current settings in this section will be lost.', 'wpcf' ),
+            'reset'     => isset($this->option_page['labels']['reset_confirm']) ? $this->option_page['labels']['reset_confirm'] : __( 'Are you sure you want to reset all settings to their defaults? All your current settings will be lost.', 'wpcf' )
+        ];
+
         // Restore Button
         ob_start();
-        submit_button( $labels['restore'], 'delete button-hero wp-custom-fields-reset-section', $page_ID . '_restore', false );
+        submit_button( $labels['restore'], 'delete button-hero wp-custom-fields-reset-section', $page_ID . '_restore', false, ['data-wpcf-confirm' => $confirm['restore']] );
         $frame->option_props['restore_button']          = ob_get_clean();
 
         // Restore Button
         ob_start();
-        submit_button( $labels['restore'], 'delete button-hero wp-custom-fields-reset-section', $page_ID . '_restore_bottom', false );
+        submit_button( $labels['restore'], 'delete button-hero wp-custom-fields-reset-section', $page_ID . '_restore_bottom', false, ['data-wpcf-confirm' => $confirm['restore']] );
         $frame->option_props['restore_button_bottom']   = ob_get_clean();        
 
  
         // Reset Button
         ob_start();
-        submit_button( $labels['reset'], 'delete button-hero wp-custom-fields-reset', $page_ID . '_reset', false );
+        submit_button( $labels['reset'], 'delete button-hero wp-custom-fields-reset', $page_ID . '_reset', false, ['data-wpcf-confirm' => $confirm['reset']] );
         $frame->option_props['reset_button']            = ob_get_clean();       
 
         // Setting Fields
