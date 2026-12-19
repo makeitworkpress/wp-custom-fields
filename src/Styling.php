@@ -127,7 +127,7 @@ class Styling extends Base {
                 break;
             case 'save_post':
                 // Check our user capabilities
-                if( ! current_user_can('edit_posts', $key) || ! current_user_can('edit_pages', $key) || ! current_user_can('edit_post', $key) ) {
+                if( ! current_user_can('edit_post', $key) ) {
                     return;
                 }
 

@@ -64,8 +64,11 @@ class Meta {
         $this->single   = isset( $this->meta_box['single'] ) ? $this->meta_box['single'] : false;
         $this->type     = isset( $this->meta_box['type'] ) ? $this->meta_box['type'] : 'post';        
 
-        // This can only be executed with the right capabilities
-        if( ! current_user_can('edit_posts') || ! current_user_can('edit_pages') ) {
+        /**
+         * This can only be executed by users that can edit posts or pages, such as authors.
+         * Whether a user may save the fields of a specific post, term or user is checked when saving.
+         */
+        if( ! current_user_can('edit_posts') && ! current_user_can('edit_pages') ) {
             return;
         }
 
@@ -248,7 +251,7 @@ class Meta {
         }
 
         // Check our user capabilities
-        if( ! current_user_can( 'edit_posts', $id ) || ! current_user_can( 'edit_pages', $id ) ) {
+        if( ! current_user_can( 'edit_posts' ) && ! current_user_can( 'edit_pages' ) ) {
             return;
         }
 
@@ -284,7 +287,7 @@ class Meta {
 
             foreach( $output as $meta => $values ) {
 
-                if( empty($values) ) {
+                if( self::is_empty_meta_value($values) ) {
                     delete_metadata( $this->type, $id, $meta );    
                 } else {
                     update_metadata( $this->type, $id, $meta, $values);     
@@ -296,7 +299,7 @@ class Meta {
         } else {
         
             // Delete metadata if the output is empty
-            if( empty($output) ) {
+            if( self::is_empty_meta_value($output) ) {
                 delete_metadata( $this->type, $id, $this->meta_box['id'] );
                 return;
             } 
@@ -351,7 +354,7 @@ class Meta {
         if( $this->single ) {
 
             foreach( $defaults as $key => $value ) {
-                if( ! empty($value) && ! metadata_exists($this->type, $id, $key) ) {
+                if( ! self::is_empty_meta_value($value) && ! metadata_exists($this->type, $id, $key) ) {
                     add_metadata( $this->type, $id, $key, $value, true );
                 }
             }
@@ -592,6 +595,17 @@ class Meta {
 
         }
 
+    }
+
+    /**
+     * Checks if a value is empty and thus should not be saved as meta value.
+     * Values such as 0 and '0' are valid values (for example a price of 0), so these are saved.
+     *
+     * @param   mixed   $value  The value to check
+     * @return  bool    True if the value is empty
+     */
+    private static function is_empty_meta_value( $value ): bool {
+        return $value === '' || $value === null || $value === [] || $value === false;
     }
 
     /**

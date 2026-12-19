@@ -87,11 +87,15 @@ trait Validate {
             return [];  
         }
         
-        if( $type == 'post' && (! current_user_can('edit_posts') || ! current_user_can('edit_pages')) ) {
+        /**
+         * Users that can edit posts or pages, such as authors, may format post and term fields.
+         * Meta::save checks if the user may edit the specific post (edit_post) or term (edit_term) that is saved.
+         */
+        if( $type == 'post' && ! current_user_can('edit_posts') && ! current_user_can('edit_pages') ) {
             return [];
         } 
         
-        if( $type == 'term' && (! current_user_can('edit_posts') || ! current_user_can('edit_pages')) ) {
+        if( $type == 'term' && ! current_user_can('edit_posts') && ! current_user_can('edit_pages') ) {
             return [];
         }         
         
