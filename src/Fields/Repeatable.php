@@ -97,6 +97,11 @@ class Repeatable implements Field {
                                             $subfield['classes']   .= ' wpcf-dependent-field' . Framework::return_dependency_class($subfield['dependency'], [['fields' => $fields]], isset($field['values'][$key]) && is_array($field['values'][$key]) ? $field['values'][$key] : []);   
                                         }
 
+                                        // Custom classes, in the same way as for fields that are not repeatable
+                                        if( isset($subfield['class']) && $subfield['class'] ) {
+                                            $subfield['classes']   .= ' ' . esc_attr($subfield['class']);
+                                        }
+
                                         // If our dependency is fullfilled, the active class should be added
                                         $class                = 'MakeitWorkPress\WP_Custom_Fields\Fields\\' . ucfirst( $subfield['type'] );
                                     
